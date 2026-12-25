@@ -1,0 +1,10 @@
+# v0.29 regression: namespace-based embedded DSL calls
+namespace vmath:
+    function square(x: real) -> real:
+        return x * x
+    function blend(a: real, b: real) -> real:
+        return a + b * 2.0
+
+aim to main:
+    do print vmath.square(3.0)
+    do print vmath.blend(2.0, 4.0)

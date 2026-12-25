@@ -1,0 +1,9 @@
+# v0.30 regression: native standard math namespace
+aim to main:
+    do print math.square(3.0)
+    do print math.abs(-7.0)
+    set a = vector([1.0, 2.0])
+    set b = vector([5.0, 7.0])
+    do print math.dot(a, b)
+    do print math.vec_add(a, b)
+    do print math.norm(vector([3.0, 4.0]))

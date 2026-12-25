@@ -1,0 +1,29 @@
+# v0.65 regression: additional cross-domain helpers (native)
+aim to main:
+    do print math.sum3(1.0, 2.0, 3.0)
+
+    do print sys.signum(-5)
+    do print sys.signum(0)
+
+    if collections.any_negative(vector([1.0, -2.0, 3.0])):
+        do print "has negative"
+    if collections.any_negative(vector([1.0, 2.0, 3.0])):
+        do print "bad negative"
+    else:
+        do print "all non-negative"
+
+    do print nano.voltage_divider_vout(10.0, 2.0, 3.0)
+
+    if security.is_ascii_graphic(65):
+        do print "graphic"
+    if security.is_ascii_graphic(32):
+        do print "bad graphic"
+    else:
+        do print "not graphic"
+
+    do print hdl.zero_bus(8)
+
+    do print embedded.percent_from_duty(25, 100)
+
+    do print game.heal_clamped(8, 10, 5)
+    do print game.heal_clamped(8, 10, 1)

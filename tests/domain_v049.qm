@@ -1,0 +1,69 @@
+# v0.49 regression: additional cross-domain helpers (native)
+aim to main:
+    # math
+    do print math.min(3.0, 7.0)
+    do print math.max(3.0, 7.0)
+    do print math.sign(-5.0)
+    do print math.sign(0.0)
+    do print math.sign(2.0)
+    do print math.saturate(1.5)
+
+    # ml
+    do print ml.mae(vector([1.0, 2.0]), vector([2.0, 4.0]))
+    do print ml.binary_accuracy(1.0, 1.0)
+    do print ml.binary_accuracy(1.0, 0.0)
+    do print ml.threshold(0.5, 0.3)
+    do print ml.threshold(0.2, 0.3)
+    do print ml.squared_error(3.0, 1.0)
+
+    # hdl
+    do print hdl.half_adder_sum(1, 0)
+    do print hdl.half_adder_carry(1, 1)
+    do print hdl.eq_bit(1, 1)
+    do print hdl.eq_bit(1, 0)
+    do print hdl.is_zero_bit(0)
+    do print hdl.is_zero_bit(5)
+
+    # game
+    do print game.cooldown_remaining(5.0, 2.0)
+    do print game.cooldown_remaining(1.0, 5.0)
+    if game.aabb_overlap(0.0, 2.0, 1.0, 3.0):
+        do print "overlap"
+    if game.aabb_overlap(0.0, 1.0, 2.0, 3.0):
+        do print "bad overlap"
+    else:
+        do print "no overlap"
+
+    # security
+    if security.parity_even_byte(2):
+        do print "even"
+    if security.parity_even_byte(3):
+        do print "odd marked even"
+    else:
+        do print "odd"
+    do print security.mask_low_nibble(45)
+
+    # vfx
+    do print vfx.invert_color(vector([1.0, 0.0, 0.25]))
+    do print vfx.grayscale(vector([1.0, 1.0, 1.0]))
+
+    # collections
+    do print collections.sum_squares(vector([1.0, 2.0, 3.0]))
+    if collections.all_non_negative(vector([1.0, 0.0, 2.0])):
+        do print "all nonneg"
+    if collections.all_non_negative(vector([1.0, -1.0, 2.0])):
+        do print "bad nonneg"
+    else:
+        do print "has negative"
+
+    # quantum
+    set qn = quantum.not_state(quantum.ket0())
+    do print qn[0]
+    do print qn[1]
+    set qf = quantum.phase_flip(quantum.ket1())
+    do print qf[0]
+    do print qf[1]
+    set qh = quantum.hadamard_state0()
+    do print quantum.p0(qh)
+    if quantum.is_normalized2(quantum.ket0()):
+        do print "normalized"

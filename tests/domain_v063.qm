@@ -1,0 +1,30 @@
+# v0.63 regression: additional cross-domain helpers (native)
+aim to main:
+    do print math.delta(2.0, 5.0)
+    do print math.average3(1.0, 2.0, 3.0)
+
+    if sys.is_positive(1):
+        do print "positive"
+    if sys.is_positive(0):
+        do print "bad positive"
+    else:
+        do print "not positive"
+    if sys.is_negative(-1):
+        do print "negative"
+
+    do print collections.count_negative(vector([-1.0, 0.0, -2.0, 3.0]))
+
+    do print nano.capacitive_energy(2.0, 3.0)
+
+    if security.is_ascii_whitespace(32):
+        do print "ws"
+    if security.is_ascii_whitespace(65):
+        do print "bad ws"
+    else:
+        do print "not ws"
+
+    do print hdl.invert_bus(5)
+
+    do print embedded.adc_from_voltage(1.65, 3.3, 1024)
+
+    do print game.xp_to_next(125, 100)

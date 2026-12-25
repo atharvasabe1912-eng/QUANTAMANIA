@@ -1,0 +1,16 @@
+# v0.114 native regression: bxor and bxor= including buffer elements.
+aim to main:
+    set a = 12
+    set b = 10
+    do print a bxor b
+    do print a bxor 15
+    do print 1 bxor 2 bxor 3
+    do print 1 bxor 2 == 3
+    a bxor= b
+    do print a
+    set xs = [12, 10]
+    xs[0] bxor= xs[1]
+    do print xs[0]
+    set buf = buffer([12, 10])
+    buf[0] bxor= buf[1]
+    do print buf[0]

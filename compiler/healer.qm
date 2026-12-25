@@ -1,0 +1,11 @@
+# Safe repair assistant foundation: suggestions only; never edits source files.
+class SelfHealingEngine:
+    init():
+        set this.verified_fixes = []
+
+    method suggest(error_code):
+        if error_code == "UNDEFINED_NAME":
+            return "Check spelling or declare the variable before use."
+        if error_code == "UNTERMINATED_STRING":
+            return "Add the missing closing quotation mark."
+        return "No verified automatic repair is available; inspect the diagnostic."

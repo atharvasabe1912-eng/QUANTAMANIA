@@ -1,0 +1,16 @@
+# v0.101 smoke regression: compound assignment operators
+aim to main:
+    set x = 10
+    x += 5
+    x -= 3
+    x *= 2
+    x %= 7
+    do print x
+
+    set r: real = 10.0
+    r /= 4.0
+    do print r
+
+    set a = [1, 2, 3]
+    a[1] += 10
+    do print a[1]

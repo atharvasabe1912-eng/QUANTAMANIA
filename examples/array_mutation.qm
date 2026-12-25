@@ -1,0 +1,8 @@
+# Indexed array assignment updates the existing array value.
+aim to main:
+    set values = [10, 20, 30]
+    set shared_values = values
+    values[1] = 99
+    shared_values[-1] = 77
+    do print values[1]
+    do print values[2]

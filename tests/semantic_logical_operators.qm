@@ -1,0 +1,41 @@
+# v0.85 semantic regression: logical operators require boolean operands.
+aim to main:
+    set valid_source = "aim to main:\n    set a = true\n    set b = false\n    set c = a and b or not a"
+    set valid_lexer = QuantamaniaLexer(valid_source)
+    set valid_parser = QuantamaniaParser(valid_lexer.scan())
+    set valid_tree = valid_parser.parse()
+    set valid_semantic = QuantamaniaSemantic(valid_tree)
+    if len(valid_parser.errors) == 0 and valid_semantic.verify():
+        do print "PASS logical operators accepted"
+    else:
+        do print "FAIL logical operators accepted"
+
+    set bad_source = "aim to main:\n    set bad = 1 and true"
+    set bad_lexer = QuantamaniaLexer(bad_source)
+    set bad_parser = QuantamaniaParser(bad_lexer.scan())
+    set bad_tree = bad_parser.parse()
+    set bad_semantic = QuantamaniaSemantic(bad_tree)
+    set bad_valid = bad_semantic.verify()
+    set found = false
+    for error in bad_semantic.errors:
+        if "requires boolean operands" in error:
+            set found = true
+    if len(bad_parser.errors) == 0 and bad_valid == false and found:
+        do print "PASS non-boolean and rejected"
+    else:
+        do print "FAIL non-boolean and rejected"
+
+    set bad_or_source = "aim to main:\n    set bad = true or 2"
+    set bad_or_lexer = QuantamaniaLexer(bad_or_source)
+    set bad_or_parser = QuantamaniaParser(bad_or_lexer.scan())
+    set bad_or_tree = bad_or_parser.parse()
+    set bad_or_semantic = QuantamaniaSemantic(bad_or_tree)
+    set bad_or_valid = bad_or_semantic.verify()
+    set found_or = false
+    for error in bad_or_semantic.errors:
+        if "requires boolean operands" in error:
+            set found_or = true
+    if len(bad_or_parser.errors) == 0 and bad_or_valid == false and found_or:
+        do print "PASS non-boolean or rejected"
+    else:
+        do print "FAIL non-boolean or rejected"

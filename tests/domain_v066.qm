@@ -1,0 +1,38 @@
+# v0.66 regression: additional cross-domain helpers (native)
+aim to main:
+    do print math.product3(2.0, 3.0, 4.0)
+
+    if sys.is_nonzero(5):
+        do print "nonzero"
+    if sys.is_nonzero(0):
+        do print "bad zero"
+    else:
+        do print "zero"
+
+    if collections.all_negative(vector([-1.0, -2.0, -3.0])):
+        do print "all negative"
+    if collections.all_negative(vector([1.0, -2.0])):
+        do print "bad negative"
+    else:
+        do print "not all negative"
+
+    do print nano.current_divider_i1(10.0, 2.0, 3.0)
+
+    if security.is_ascii_blank(32):
+        do print "blank"
+    if security.is_ascii_blank(65):
+        do print "bad blank"
+    else:
+        do print "not blank"
+
+    if hdl.is_high(5):
+        do print "high"
+    if hdl.is_high(0):
+        do print "bad high"
+    else:
+        do print "low"
+
+    do print embedded.duty_from_percent(25.0, 100)
+
+    do print game.shield_after_hit(10, 3)
+    do print game.shield_after_hit(2, 5)

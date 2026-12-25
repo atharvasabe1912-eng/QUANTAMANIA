@@ -1,0 +1,1376 @@
+# Quantamania AST-to-C++20 backend foundation.
+# This module emits deterministic C++ source; it never invokes the host compiler.
+class QuantamaniaCppGenerator:
+    init():
+        set this.lines = []
+        set this.errors = []
+        set this.functions = []
+        set this.repeat_index = 0
+        set this.range_index = 0
+        set this.current_return_type = "long long"
+        set this.includes = []
+        set this.classes = []
+        set this.interfaces = []
+        set this.interface_names = []
+        set this.interface_method_names = []
+        set this.interface_method_types = {}
+        set this.current_class = ""
+        set this.current_class_parent = ""
+        set this.skip_super_statements = false
+        set this.type_env = {}
+        set this.function_cpp_types = {}
+        set this.namespace_names = []
+        set this.namespaces = []
+        set this.current_namespace = ""
+
+    method line(level, value):
+        this.lines.append("    " * level + value)
+
+    method cpp_function_name(name):
+        if this.current_namespace == "":
+            return name
+        return this.current_namespace + "::" + name
+
+    method semantic_function_key(name, namespace_name):
+        if namespace_name == "":
+            return name
+        return namespace_name + "." + name
+
+    method namespaced_call(node):
+        if len(node.children) == 0:
+            return ""
+        set callee = node.children[0]
+        if callee.kind != "MEMBER" or len(callee.children) == 0:
+            return ""
+        set base = callee.children[0]
+        if base.kind != "NAME" or base.value not in this.namespace_names:
+            return ""
+        return base.value + "." + callee.value
+
+    method cpp_namespaced_call(node):
+        if len(node.children) == 0:
+            return ""
+        set callee = node.children[0]
+        if callee.kind != "MEMBER" or len(callee.children) == 0:
+            return ""
+        set base = callee.children[0]
+        if base.kind != "NAME" or base.value not in this.namespace_names:
+            return ""
+        return base.value + "::" + callee.value + "("
+
+    method quote_cpp(value):
+        set escaped = value.replace("\\", "\\\\")
+        set escaped = escaped.replace("\"", "\\\"")
+        set escaped = escaped.replace("\n", "\\n")
+        set escaped = escaped.replace("\r", "\\r")
+        set escaped = escaped.replace("\t", "\\t")
+        return "\"" + escaped + "\""
+
+    method contains_real_literal(node):
+        if node == null:
+            return false
+        if node.kind == "NUMBER":
+            if node.value.find(".") >= 0:
+                return true
+            return false
+        for child in node.children:
+            if this.contains_real_literal(child):
+                return true
+        return false
+
+    method array_items(node, element_type):
+        set result = element_type + "{"
+        set index = 0
+        while index < len(node.children):
+            if index > 0:
+                set result = result + ", "
+            set result = result + this.expression(node.children[index])
+            set index = index + 1
+        return result + "}"
+
+    method expression(node):
+        if node.kind == "CPP_EXPR":
+            return node.value
+        if node.kind == "NUMBER":
+            return node.value
+        if node.kind == "STRING":
+            return this.quote_cpp(node.value)
+        if node.kind == "BOOLEAN":
+            if node.value == "true":
+                return "true"
+            return "false"
+        if node.kind == "NAME":
+            return node.value
+        if node.kind == "ARRAY":
+            if this.contains_real_literal(node):
+                this.errors.append("Native arrays currently support integer elements only; use a 'real' scalar instead")
+                return "std::vector<long long>{}"
+            set all_nested = len(node.children) > 0
+            set index = 0
+            while index < len(node.children):
+                if node.children[index].kind != "ARRAY":
+                    all_nested = false
+                set index = index + 1
+            if all_nested:
+                set result = "std::vector<std::vector<long long>>{"
+                set index = 0
+                while index < len(node.children):
+                    set row = node.children[index]
+                    if index > 0:
+                        set result = result + ", "
+                    set result = result + "std::vector<long long>{"
+                    set j = 0
+                    while j < len(row.children):
+                        if row.children[j].kind != "NUMBER" and row.children[j].kind != "BINARY" and row.children[j].kind != "UNARY":
+                            this.errors.append("Native array literals currently support numeric literals and numeric arithmetic expressions only")
+                            return "std::vector<std::vector<long long>>{}"
+                        if j > 0:
+                            set result = result + ", "
+                        set result = result + this.expression(row.children[j])
+                        set j = j + 1
+                    set result = result + "}"
+                    set index = index + 1
+                return result + "}"
+            set result = "std::vector<long long>{"
+            set index = 0
+            while index < len(node.children):
+                if node.children[index].kind != "NUMBER" and node.children[index].kind != "BINARY" and node.children[index].kind != "UNARY":
+                    this.errors.append("Native array literals currently support numeric literals and numeric arithmetic expressions only")
+                    return "std::vector<long long>{}"
+                if index > 0:
+                    set result = result + ", "
+                set result = result + this.expression(node.children[index])
+                set index = index + 1
+            return result + "}"
+        if node.kind == "INDEX":
+            if node.children[0].kind != "NAME" and node.children[0].kind != "INDEX":
+                this.errors.append("Native indexing currently requires a named or nested index base")
+                return "0"
+            return "qm_index(" + this.expression(node.children[0]) + ", " + this.expression(node.children[1]) + ")"
+        if node.kind == "BINARY":
+            set left = this.expression(node.children[0])
+            set right = this.expression(node.children[1])
+            if node.value == "in" or node.value == "not in":
+                set membership_fields = {}
+                set membership_type = this.infer_cpp_type(node.children[1], [], [], membership_fields)
+                set membership_expr = ""
+                if membership_type == "std::string":
+                    set membership_expr = "qm_text_contains(" + right + ", " + left + ")"
+                else:
+                    set membership_expr = "qm_collection_contains(" + right + ", " + left + ")"
+                if node.value == "not in":
+                    return "!(" + membership_expr + ")"
+                return membership_expr
+            if node.value == "xor":
+                return "(" + left + " != " + right + ")"
+            if node.value == "and":
+                return "(" + left + " && " + right + ")"
+            if node.value == "or":
+                return "(" + left + " || " + right + ")"
+            set binary_fields = {}
+            set left_type = this.infer_cpp_type(node.children[0], [], [], binary_fields)
+            set right_type = this.infer_cpp_type(node.children[1], [], [], binary_fields)
+            if left_type == "std::vector<double>" and right_type == "std::vector<double>":
+                if node.value == "+":
+                    return "qm_vector_add(" + left + ", " + right + ")"
+                if node.value == "-":
+                    return "qm_vector_sub(" + left + ", " + right + ")"
+                if node.value == "*":
+                    return "qm_vector_dot(" + left + ", " + right + ")"
+            if left_type == "std::vector<std::vector<double>>" and right_type == "std::vector<std::vector<double>>":
+                if node.value == "+":
+                    return "qm_matrix_add(" + left + ", " + right + ")"
+                if node.value == "-":
+                    return "qm_matrix_sub(" + left + ", " + right + ")"
+                if node.value == "*":
+                    return "qm_matrix_mul(" + left + ", " + right + ")"
+            if left_type == "std::vector<std::vector<double>>" and right_type == "std::vector<double>" and node.value == "*":
+                return "qm_matrix_vector_mul(" + left + ", " + right + ")"
+            if left_type == "std::vector<double>" and (right_type == "double" or right_type == "long long"):
+                if node.value == "*":
+                    return "qm_vector_scale(" + left + ", " + right + ")"
+                if node.value == "/":
+                    return "qm_vector_scale(" + left + ", 1.0 / " + right + ")"
+            if (left_type == "double" or left_type == "long long") and right_type == "std::vector<double>" and node.value == "*":
+                return "qm_vector_scale(" + right + ", " + left + ")"
+            if node.value == "&" or node.value == "|" or node.value == "bxor":
+                set bit_op = node.value
+                if node.value == "bxor":
+                    set bit_op = "^"
+                return "(" + left + " " + bit_op + " " + right + ")"
+            if node.value == "<<":
+                return "qm_shift_left(" + left + ", " + right + ")"
+            if node.value == ">>":
+                return "qm_shift_right(" + left + ", " + right + ")"
+            if node.value == "^":
+                return "std::pow(" + left + ", " + right + ")"
+            return "(" + left + " " + node.value + " " + right + ")"
+        if node.kind == "UNARY":
+            set operand = this.expression(node.children[0])
+            if node.value == "not":
+                return "(!" + operand + ")"
+            if node.value == "~":
+                return "(~" + operand + ")"
+            return "(-" + operand + ")"
+        if node.kind == "MEMBER":
+            if node.value == "real" or node.value == "imag":
+                set member_fields = {}
+                set base_type = this.infer_cpp_type(node.children[0], [], [], member_fields)
+                if base_type == "std::complex<double>":
+                    return this.expression(node.children[0]) + "." + node.value + "()"
+            if node.children[0].kind == "NAME" and node.children[0].value == "this":
+                return "this->" + node.value
+            if node.children[0].kind == "NAME":
+                set member_base_type = this.type_env.get(node.children[0].value)
+                if member_base_type != null and member_base_type.find("*") >= 0:
+                    return this.expression(node.children[0]) + "->" + node.value
+            return this.expression(node.children[0]) + "." + node.value
+        if node.kind == "CALL" and len(node.children) > 1 and node.children[0].kind == "NAME" and node.children[0].value == "buffer":
+            set source = node.children[1]
+            if source.kind != "ARRAY":
+                this.errors.append("Native buffer() requires an array literal at line " + str(node.line))
+                return "qm_buffer{}"
+            return "qm_make_buffer(" + this.array_items(source, "std::vector<long long>") + ")"
+        if node.kind == "CALL" and len(node.children) == 3 and node.children[0].kind == "NAME" and node.children[0].value == "buffer_append":
+            return "qm_buffer_append(" + this.expression(node.children[1]) + ", " + this.expression(node.children[2]) + ")"
+        if node.kind == "CALL" and len(node.children) == 4 and node.children[0].kind == "NAME" and node.children[0].value == "buffer_slice":
+            return "qm_buffer_slice(" + this.expression(node.children[1]) + ", " + this.expression(node.children[2]) + ", " + this.expression(node.children[3]) + ")"
+        if node.kind == "CALL" and len(node.children) == 3 and node.children[0].kind == "NAME" and node.children[0].value == "buffer_xor":
+            return "qm_buffer_xor(" + this.expression(node.children[1]) + ", " + this.expression(node.children[2]) + ")"
+        if node.kind == "CALL" and len(node.children) == 3 and node.children[0].kind == "NAME" and node.children[0].value == "buffer_equal":
+            return "qm_buffer_equal(" + this.expression(node.children[1]) + ", " + this.expression(node.children[2]) + ")"
+        if node.kind == "CALL" and len(node.children) == 2 and node.children[0].kind == "NAME" and node.children[0].value == "vector":
+            set source = node.children[1]
+            if source.kind == "ARRAY":
+                return this.array_items(source, "std::vector<double>")
+            return "qm_to_vector(" + this.expression(source) + ")"
+        if node.kind == "CALL" and len(node.children) == 2 and node.children[0].kind == "NAME" and node.children[0].value == "matrix":
+            set source = node.children[1]
+            if source.kind == "ARRAY":
+                set result = "std::vector<std::vector<double>>{"
+                set row_index = 0
+                while row_index < len(source.children):
+                    if row_index > 0:
+                        set result = result + ", "
+                    if source.children[row_index].kind != "ARRAY":
+                        this.errors.append("Native matrix() rows must be array literals at line " + str(node.line))
+                        return "std::vector<std::vector<double>>{}"
+                    set result = result + this.array_items(source.children[row_index], "std::vector<double>")
+                    set row_index = row_index + 1
+                return result + "}"
+            return "qm_to_matrix(" + this.expression(source) + ")"
+        if node.kind == "CALL" and len(node.children) == 2 and node.children[0].kind == "NAME" and node.children[0].value == "len":
+            return "qm_len(" + this.expression(node.children[1]) + ")"
+        if node.kind == "CALL":
+            set result = ""
+            set index = 1
+            set first_arg = true
+            set dsl_call = this.cpp_namespaced_call(node)
+            if dsl_call != "":
+                result = dsl_call
+            else:
+                if node.children[0].kind == "NAME" and node.children[0].value == "complex":
+                    result = "std::complex<double>("
+                else:
+                    if node.children[0].kind == "NAME" and node.children[0].value == "super":
+                        if this.current_class_parent == "":
+                            this.errors.append("'super' is only valid inside a class with a parent at line " + str(node.line))
+                            return "0"
+                        result = this.current_class_parent + "("
+                        index = 1
+                    else:
+                        if node.children[0].kind == "NAME" and node.children[0].value == "new":
+                            if len(node.children) < 2:
+                                this.errors.append("C++ backend requires a class name after 'new'")
+                                return "0"
+                            result = this.expression(node.children[1]) + "("
+                            set index = 2
+                        else:
+                            if node.children[0].kind == "NAME":
+                                result = node.children[0].value + "("
+                            else:
+                                if node.children[0].kind == "MEMBER":
+                                    result = this.expression(node.children[0]) + "("
+                                else:
+                                    this.errors.append("C++ backend supports direct named and member calls only")
+                                    return "0"
+            while index < len(node.children):
+                if first_arg == false:
+                    set result = result + ", "
+                set result = result + this.expression(node.children[index])
+                set first_arg = false
+                set index = index + 1
+            return result + ")"
+        this.errors.append("C++ backend does not yet support expression node " + node.kind)
+        return "0"
+
+    method statement(node, level):
+        if node.kind == "CPP_CODE":
+            this.line(level, node.value)
+            return
+        if node.kind == "CPP_INCLUDE":
+            return
+        if node.kind == "IMPORT" or node.kind == "INTERFACE":
+            return
+        if node.kind == "BREAK":
+            this.line(level, "break;")
+            return
+        if node.kind == "CONTINUE":
+            this.line(level, "continue;")
+            return
+        if node.kind == "THROW":
+            if len(node.children) == 0:
+                this.errors.append("C++ backend requires a throw message at line " + str(node.line))
+            else:
+                this.line(level, "throw std::runtime_error(" + this.expression(node.children[0]) + ");")
+            return
+        if node.kind == "ASSERT":
+            if len(node.children) == 0:
+                this.errors.append("C++ backend requires an assert condition at line " + str(node.line))
+            else:
+                this.line(level, "if (!(" + this.expression(node.children[0]) + ")) throw std::runtime_error(\"Assertion failed\");")
+            return
+        if node.kind == "TRY":
+            if len(node.children) < 2:
+                this.errors.append("C++ backend requires a catch block at line " + str(node.line))
+                return
+            set exception_name = "qm_active_exception"
+            if node.value == exception_name:
+                set exception_name = "qm_active_exception_1"
+            this.line(level, "try {")
+            this.statement(node.children[0], level + 1)
+            this.line(level, "} catch (const std::exception& " + exception_name + ") {")
+            if node.value != "":
+                set saved_catch_type = this.type_env.get(node.value)
+                this.type_env[node.value] = "std::string"
+                this.line(level + 1, "std::string " + node.value + " = " + exception_name + ".what();")
+                this.statement(node.children[1], level + 1)
+                this.type_env[node.value] = saved_catch_type
+            else:
+                this.statement(node.children[1], level + 1)
+            this.line(level, "}")
+            return
+        if node.kind == "PROGRAM" or node.kind == "BLOCK" or node.kind == "ENTRY":
+            for child in node.children:
+                this.statement(child, level)
+        else:
+            if node.kind == "DECLARE":
+                if node.children[0].kind == "NAME" and len(node.children) > 1:
+                    set variable_name = node.children[0].value
+                    if node.type_name in this.interface_names:
+                        set initializer_node = node.children[1]
+                        set concrete_name = ""
+                        if initializer_node.kind == "CALL" and len(initializer_node.children) > 1 and initializer_node.children[0].kind == "NAME" and initializer_node.children[0].value == "new" and initializer_node.children[1].kind == "NAME":
+                            set concrete_name = initializer_node.children[1].value
+                        else:
+                            this.errors.append("Interface variable '" + variable_name + "' requires a new expression at line " + str(node.line))
+                        set initializer = "new " + concrete_name + "("
+                        set argument_index = 2
+                        while concrete_name != "" and argument_index < len(initializer_node.children):
+                            if argument_index > 2:
+                                set initializer = initializer + ", "
+                            set initializer = initializer + this.expression(initializer_node.children[argument_index])
+                            set argument_index = argument_index + 1
+                        set initializer = initializer + ")"
+                        this.line(level, node.type_name + "* " + variable_name + " = " + initializer + ";")
+                        this.type_env[variable_name] = node.type_name + "*"
+                    else:
+                        set declare_fields = {}
+                        set declared_type = this.infer_cpp_type(node.children[1], [], [], declare_fields)
+                        if declared_type != "unknown" and declared_type != "":
+                            this.type_env[variable_name] = declared_type
+                        this.line(level, "auto " + variable_name + " = " + this.expression(node.children[1]) + ";")
+                else:
+                    if node.children[0].kind == "MEMBER" and len(node.children) > 1:
+                        this.line(level, this.expression(node.children[0]) + " = " + this.expression(node.children[1]) + ";")
+                    else:
+                        this.errors.append("C++ backend requires initialized named variables or object fields")
+            else:
+                if node.kind == "ASSIGN":
+                    set compound_op = node.value
+                    if compound_op == "bxor=":
+                        set compound_op = "^="
+                    if node.children[0].kind == "NAME":
+                        if compound_op == "":
+                            this.line(level, node.children[0].value + " = " + this.expression(node.children[1]) + ";")
+                        else:
+                            if compound_op == "<<=":
+                                this.line(level, node.children[0].value + " = qm_shift_left(" + node.children[0].value + ", " + this.expression(node.children[1]) + ");")
+                            else:
+                                if compound_op == ">>=":
+                                    this.line(level, node.children[0].value + " = qm_shift_right(" + node.children[0].value + ", " + this.expression(node.children[1]) + ");")
+                                else:
+                                    this.line(level, node.children[0].value + " " + compound_op + " " + this.expression(node.children[1]) + ";")
+                    else:
+                        if node.children[0].kind == "MEMBER":
+                            if compound_op == "":
+                                this.line(level, this.expression(node.children[0]) + " = " + this.expression(node.children[1]) + ";")
+                            else:
+                                if compound_op == "<<=":
+                                    this.line(level, this.expression(node.children[0]) + " = qm_shift_left(" + this.expression(node.children[0]) + ", " + this.expression(node.children[1]) + ");")
+                                else:
+                                    if compound_op == ">>=":
+                                        this.line(level, this.expression(node.children[0]) + " = qm_shift_right(" + this.expression(node.children[0]) + ", " + this.expression(node.children[1]) + ");")
+                                    else:
+                                        this.line(level, this.expression(node.children[0]) + " " + compound_op + " " + this.expression(node.children[1]) + ";")
+                        else:
+                            if node.children[0].kind == "INDEX":
+                                set target = node.children[0]
+                                if target.children[0].kind == "NAME" and this.type_env.get(target.children[0].value) == "qm_buffer":
+                                    if compound_op == "":
+                                        this.line(level, "qm_buffer_set(" + target.children[0].value + ", " + this.expression(target.children[1]) + ", " + this.expression(node.children[1]) + ");")
+                                    else:
+                                        if compound_op == "<<=" or compound_op == ">>=":
+                                            set shift_helper = "qm_shift_left"
+                                            if compound_op == ">>=":
+                                                set shift_helper = "qm_shift_right"
+                                            this.line(level, "qm_buffer_set(" + target.children[0].value + ", " + this.expression(target.children[1]) + ", (" + shift_helper + "(qm_index(" + target.children[0].value + ", " + this.expression(target.children[1]) + "), " + this.expression(node.children[1]) + ")));")
+                                        else:
+                                            this.line(level, "qm_buffer_set(" + target.children[0].value + ", " + this.expression(target.children[1]) + ", (qm_index(" + target.children[0].value + ", " + this.expression(target.children[1]) + ") " + compound_op[0:len(compound_op) - 1] + " " + this.expression(node.children[1]) + "));")
+                                else:
+                                    if compound_op == "":
+                                        this.line(level, this.expression(target) + " = " + this.expression(node.children[1]) + ";")
+                                    else:
+                                        if compound_op == "<<=" or compound_op == ">>=":
+                                            set shift_helper = "qm_shift_left"
+                                            if compound_op == ">>=":
+                                                set shift_helper = "qm_shift_right"
+                                            this.line(level, this.expression(target) + " = " + shift_helper + "(" + this.expression(target) + ", " + this.expression(node.children[1]) + ");")
+                                        else:
+                                            this.line(level, this.expression(target) + " " + compound_op + " " + this.expression(node.children[1]) + ";")
+                            else:
+                                this.errors.append("Native assignment supports named variables, object fields and indexed lvalues only")
+                else:
+                    if node.kind == "PRINT":
+                        set print_fields = {}
+                        set value_expression = this.expression(node.children[0])
+                        set value_type = this.infer_cpp_type(node.children[0], [], [], print_fields)
+                        if value_type == "std::complex<double>":
+                            this.line(level, "std::cout << qm_complex_to_string(" + value_expression + ") << std::endl;")
+                        else:
+                            if value_type == "std::vector<double>":
+                                this.line(level, "std::cout << qm_vector_to_string(" + value_expression + ") << std::endl;")
+                            else:
+                                if value_type == "std::vector<std::vector<double>>":
+                                    this.line(level, "std::cout << qm_matrix_to_string(" + value_expression + ") << std::endl;")
+                                else:
+                                    this.line(level, "std::cout << " + value_expression + " << std::endl;")
+                    else:
+                        if node.kind == "IF":
+                            this.line(level, "if (" + this.expression(node.children[0]) + ") {")
+                            this.statement(node.children[1], level + 1)
+                            if len(node.children) > 2:
+                                this.line(level, "} else {")
+                                this.statement(node.children[2], level + 1)
+                            this.line(level, "}")
+                        else:
+                            if node.kind == "WHILE":
+                                this.line(level, "while (" + this.expression(node.children[0]) + ") {")
+                                this.statement(node.children[1], level + 1)
+                                this.line(level, "}")
+                            else:
+                                if node.kind == "FOR":
+                                    if node.type_name == "range":
+                                        if len(node.children) < 3:
+                                            this.errors.append("Native range for-loop requires a start and end at line " + str(node.line))
+                                        else:
+                                            set has_step = len(node.children) >= 4
+                                            set range_body_index = 2
+                                            if has_step:
+                                                set range_body_index = 3
+                                            set saved_range_type = this.type_env.get(node.value)
+                                            set range_index_value = str(this.range_index)
+                                            this.range_index = this.range_index + 1
+                                            set range_end_name = "__qm_internal_range_end_" + range_index_value
+                                            this.type_env[node.value] = "long long"
+                                            this.line(level, "const long long " + range_end_name + " = (" + this.expression(node.children[1]) + ");")
+                                            if has_step:
+                                                set range_step_name = "__qm_internal_range_step_" + range_index_value
+                                                this.line(level, "const long long " + range_step_name + " = (" + this.expression(node.children[2]) + ");")
+                                                this.line(level, "if (" + range_step_name + " == 0) throw std::runtime_error(\"range step cannot be zero\");")
+                                                this.line(level, "for (long long " + node.value + " = " + this.expression(node.children[0]) + "; " + range_step_name + " * (" + range_end_name + " - " + node.value + ") >= 0; " + node.value + " += " + range_step_name + ") {")
+                                            else:
+                                                this.line(level, "for (long long " + node.value + " = " + this.expression(node.children[0]) + "; " + node.value + " <= " + range_end_name + "; ++" + node.value + ") {")
+                                            this.statement(node.children[range_body_index], level + 1)
+                                            this.line(level, "}")
+                                            this.type_env[node.value] = saved_range_type
+                                    else:
+                                        if node.children[0].kind != "NAME":
+                                            this.errors.append("Native for-loops currently require a named collection")
+                                        else:
+                                            set loop_fields = {}
+                                            set loop_container_type = this.infer_cpp_type(node.children[0], [], [], loop_fields)
+                                            set loop_element_type = this.cpp_iterable_element_type(loop_container_type)
+                                            set saved_loop_type = this.type_env.get(node.value)
+                                            if loop_element_type != "unknown":
+                                                this.type_env[node.value] = loop_element_type
+                                            this.line(level, "for (const auto& " + node.value + " : " + this.expression(node.children[0]) + ") {")
+                                            this.statement(node.children[1], level + 1)
+                                            this.line(level, "}")
+                                            this.type_env[node.value] = saved_loop_type
+                                else:
+                                    if node.kind == "REPEAT":
+                                        set counter = "__qm_internal_repeat_" + str(this.repeat_index)
+                                        this.repeat_index = this.repeat_index + 1
+                                        this.line(level, "for (long long " + counter + " = 0; " + counter + " < (" + this.expression(node.children[0]) + "); ++" + counter + ") {")
+                                        this.statement(node.children[1], level + 1)
+                                        this.line(level, "}")
+                                    else:
+                                        if node.kind == "RETURN":
+                                            if len(node.children) > 0:
+                                                this.line(level, "return " + this.expression(node.children[0]) + ";")
+                                            else:
+                                                if this.current_return_type == "void":
+                                                    this.line(level, "return;")
+                                                else:
+                                                    this.line(level, "return " + this.default_value(this.current_return_type) + ";")
+                                        else:
+                                            if node.kind == "EXPR_STMT":
+                                                if this.skip_super_statements and node.children[0].kind == "CALL" and node.children[0].children[0].kind == "NAME" and node.children[0].children[0].value == "super":
+                                                    set ignored = 0
+                                                else:
+                                                    this.line(level, this.expression(node.children[0]) + ";")
+                                            else:
+                                                if node.kind == "FUNCTION":
+                                                    set ignored = 0
+                                                else:
+                                                    if node.kind == "CLASS" or node.kind == "METHOD":
+                                                        set ignored = 0
+                                                    else:
+                                                        if node.kind != "ERROR":
+                                                            this.errors.append("C++ backend does not yet support statement " + node.kind)
+
+    method collect_includes(node):
+        if node.kind == "CPP_INCLUDE":
+            set header = node.value
+            if header.find("<") == 0:
+                this.includes.append("#include " + header)
+            else:
+                this.includes.append("#include \"" + header + "\"")
+        for child in node.children:
+            this.collect_includes(child)
+
+    method collect_classes(node):
+        if node.kind == "CLASS":
+            this.classes.append(node)
+        for child in node.children:
+            this.collect_classes(child)
+
+    method collect_interfaces(node):
+        if node.kind == "INTERFACE":
+            this.interfaces.append(node)
+            if node.value not in this.interface_names:
+                this.interface_names.append(node.value)
+        for child in node.children:
+            this.collect_interfaces(child)
+
+    method collect_interface_methods(node):
+        if node.kind == "INTERFACE":
+            for method in node.children[0].children:
+                if method.value not in this.interface_method_names:
+                    this.interface_method_names.append(method.value)
+                set method_type = this.map_type(method.type_name, "return type of interface method", method.value, method.line)
+                this.interface_method_types[node.value + "." + method.value] = method_type
+        for child in node.children:
+            this.collect_interface_methods(child)
+
+    method generate_interface(node):
+        this.line(0, "struct " + node.value + " {")
+        for method in node.children[0].children:
+            set return_type = this.map_type(method.type_name, "return type of interface method", method.value, method.line)
+            set signature = "virtual " + return_type + " " + method.value + "("
+            set index = 0
+            while index < len(method.children):
+                if index > 0:
+                    set signature = signature + ", "
+                set parameter = method.children[index]
+                set parameter_type = this.map_type(parameter.type_name, "parameter of interface method", parameter.value, parameter.line)
+                set signature = signature + parameter_type + " " + parameter.value
+                set index = index + 1
+            this.line(1, signature + ") = 0;")
+        this.line(1, "virtual ~" + node.value + "() {}")
+        this.line(0, "};")
+
+    method param_cpp_type(params, name, inferred_types):
+        set index = 0
+        for param in params:
+            if param.value == name:
+                if param.type_name != "unknown":
+                    return this.map_type(param.type_name, "parameter", name, param.line)
+                if index < len(inferred_types) and inferred_types[index] != "" and inferred_types[index] != "unknown":
+                    return inferred_types[index]
+                return "unknown"
+            set index = index + 1
+        return "unknown"
+
+    method interface_call_type(node, params, inferred_types, fields):
+        if len(node.children) == 0 or node.children[0].kind != "MEMBER":
+            return ""
+        set callee = node.children[0]
+        if len(callee.children) == 0 or callee.children[0].kind != "NAME":
+            return ""
+        set base_name = callee.children[0].value
+        set base_type = this.type_env.get(base_name)
+        if base_type == null or base_type == "":
+            return ""
+        set interface_name = base_type
+        set pointer_marker = interface_name.find("*")
+        if pointer_marker >= 0:
+            interface_name = interface_name[0:pointer_marker]
+        set key = interface_name + "." + callee.value
+        set method_type = this.interface_method_types.get(key)
+        if method_type == null or method_type == "":
+            return ""
+        return method_type
+
+    method cpp_iterable_element_type(container_type):
+        if container_type == "qm_buffer" or container_type == "std::vector<long long>":
+            return "long long"
+        if container_type == "std::vector<double>":
+            return "double"
+        if container_type == "std::vector<std::vector<double>>":
+            return "std::vector<double>"
+        return "unknown"
+
+    method infer_cpp_type(node, params, inferred_types, fields):
+        if node.kind == "CPP_EXPR":
+            return "unknown"
+        if node.kind == "NUMBER":
+            if node.value.find(".") >= 0:
+                return "double"
+            return "long long"
+        if node.kind == "STRING":
+            return "std::string"
+        if node.kind == "BOOLEAN":
+            return "bool"
+        if node.kind == "NAME":
+            set known_type = this.type_env.get(node.value)
+            if known_type != None and known_type != "":
+                return known_type
+            return this.param_cpp_type(params, node.value, inferred_types)
+        if node.kind == "MEMBER":
+            if fields.get(node.value) != None and fields[node.value] != "unknown":
+                return fields[node.value]
+            return "unknown"
+        if node.kind == "INDEX":
+            set base_type = this.infer_cpp_type(node.children[0], params, inferred_types, fields)
+            if base_type == "qm_buffer" or base_type == "std::vector<long long>":
+                return "long long"
+            if base_type == "std::vector<double>":
+                return "double"
+            if base_type == "std::vector<std::vector<double>>":
+                return "std::vector<double>"
+            return "unknown"
+        if node.kind == "BINARY":
+            set left = this.infer_cpp_type(node.children[0], params, inferred_types, fields)
+            set right = this.infer_cpp_type(node.children[1], params, inferred_types, fields)
+            if node.value == "xor" or node.value == "in" or node.value == "not in" or node.value == "and" or node.value == "or":
+                return "bool"
+            if left == "std::vector<double>" and right == "std::vector<double>":
+                if node.value == "+" or node.value == "-":
+                    return "std::vector<double>"
+                if node.value == "*":
+                    return "double"
+            if left == "std::vector<std::vector<double>>" and right == "std::vector<std::vector<double>>":
+                if node.value == "+" or node.value == "-" or node.value == "*":
+                    return "std::vector<std::vector<double>>"
+            if left == "std::vector<std::vector<double>>" and right == "std::vector<double>" and node.value == "*":
+                return "std::vector<double>"
+            if left == "std::vector<double>" and (right == "double" or right == "long long"):
+                if node.value == "*" or node.value == "/":
+                    return "std::vector<double>"
+            if (left == "double" or left == "long long") and right == "std::vector<double>" and node.value == "*":
+                return "std::vector<double>"
+            if left == "std::complex<double>" or right == "std::complex<double>":
+                return "std::complex<double>"
+            if left == "double" or right == "double":
+                return "double"
+            if left == "std::string" or right == "std::string":
+                return "std::string"
+            if left != "unknown":
+                return left
+            if right != "unknown":
+                return right
+            return "unknown"
+        if node.kind == "UNARY":
+            return this.infer_cpp_type(node.children[0], params, inferred_types, fields)
+        if node.kind == "CALL":
+            set interface_call = this.interface_call_type(node, params, inferred_types, fields)
+            if interface_call != "":
+                return interface_call
+            if len(node.children) == 2 and node.children[0].kind == "NAME" and node.children[0].value == "len":
+                return "long long"
+            set dsl_key = this.namespaced_call(node)
+            if dsl_key != "":
+                set dsl_type = this.function_cpp_types.get(dsl_key)
+                if dsl_type != None and dsl_type != "":
+                    return dsl_type
+            if node.children[0].kind == "NAME" and node.children[0].value == "vector":
+                return "std::vector<double>"
+            if node.children[0].kind == "NAME" and node.children[0].value == "matrix":
+                return "std::vector<std::vector<double>>"
+            if node.children[0].kind == "NAME" and node.children[0].value == "buffer":
+                return "qm_buffer"
+            if node.children[0].kind == "NAME" and (node.children[0].value == "buffer_append" or node.children[0].value == "buffer_slice" or node.children[0].value == "buffer_xor"):
+                return "qm_buffer"
+            if node.children[0].kind == "NAME" and node.children[0].value == "buffer_equal":
+                return "bool"
+            if node.children[0].kind == "NAME" and node.children[0].value == "complex":
+                return "std::complex<double>"
+            if node.children[0].kind == "NAME" and node.children[0].value == "new":
+                return this.expression(node.children[1])
+            if node.children[0].kind == "NAME":
+                set function_type = this.function_cpp_types.get(node.children[0].value)
+                if function_type != None and function_type != "":
+                    return function_type
+            return "unknown"
+        return "unknown"
+
+    method infer_assignment_field_type(node, fields, params, inferred_types):
+        if node.kind == "DECLARE" or node.kind == "ASSIGN":
+            if len(node.children) > 1:
+                set target = node.children[0]
+                if target.kind == "MEMBER" and len(target.children) > 0:
+                    if target.children[0].kind == "NAME" and target.children[0].value == "this":
+                        if fields.get(target.value) == None or fields[target.value] == "unknown":
+                            set value_type = this.infer_cpp_type(node.children[1], params, inferred_types, fields)
+                            if value_type != "unknown":
+                                fields[target.value] = value_type
+        for child in node.children:
+            this.infer_assignment_field_type(child, fields, params, inferred_types)
+
+    method collect_member_names(node, found):
+        if node.kind == "MEMBER" and len(node.children) > 0:
+            if node.children[0].kind == "NAME" and node.children[0].value == "this":
+                if node.value not in found:
+                    found.append(node.value)
+        for child in node.children:
+            this.collect_member_names(child, found)
+
+    method return_member_fields(node, found):
+        if node.kind == "RETURN" and len(node.children) > 0:
+            this.collect_member_names(node.children[0], found)
+        for child in node.children:
+            this.return_member_fields(child, found)
+
+    method infer_fields_from_returns(node, fields, method_types):
+        if node.kind == "METHOD":
+            set body = node.children[len(node.children) - 1]
+            set method_params = []
+            set param_index = 0
+            while param_index < len(node.children) - 1:
+                method_params.append(node.children[param_index])
+                set param_index = param_index + 1
+            set method_inferred = method_types.get(node.value, [])
+            set return_type = this.infer_method_return_type(body, method_params, method_inferred, fields)
+            if return_type != "" and return_type != "void" and return_type != "unknown":
+                set members = []
+                this.return_member_fields(body, members)
+                for member_name in members:
+                    if fields.get(member_name) == None or fields[member_name] == "unknown":
+                        fields[member_name] = return_type
+            return
+        for child in node.children:
+            this.infer_fields_from_returns(child, fields, method_types)
+
+    method assigned_field_for_param(node, param_name):
+        if node.kind == "DECLARE" or node.kind == "ASSIGN":
+            if len(node.children) > 1:
+                set target = node.children[0]
+                set value_node = node.children[1]
+                if target.kind == "MEMBER" and value_node.kind == "NAME" and value_node.value == param_name:
+                    if len(target.children) > 0:
+                        if target.children[0].kind == "NAME" and target.children[0].value == "this":
+                            return target.value
+        for child in node.children:
+            set found = this.assigned_field_for_param(child, param_name)
+            if found != "":
+                return found
+        return ""
+
+    method collect_constructor_param_types(node, params, inferred_types, fields):
+        set param_index = 0
+        for param in params:
+            set inferred = ""
+            if param_index < len(inferred_types):
+                set inferred = inferred_types[param_index]
+            if param.type_name == "unknown" and (inferred == "" or inferred == "unknown"):
+                set field_name = this.assigned_field_for_param(node, param.value)
+                if field_name != "" and fields.get(field_name) != None and fields[field_name] != "unknown":
+                    inferred_types[param_index] = fields[field_name]
+            set param_index = param_index + 1
+
+    method infer_method_return_type(node, params, inferred_types, fields):
+        if node.kind == "RETURN" and len(node.children) > 0:
+            return this.infer_cpp_type(node.children[0], params, inferred_types, fields)
+        for child in node.children:
+            set found = this.infer_method_return_type(child, params, inferred_types, fields)
+            if found != "":
+                return found
+        return ""
+
+    method method_param_types(params, inferred_types):
+        set result = []
+        set index = 0
+        for param in params:
+            set resolved = ""
+            if param.type_name != "unknown":
+                set resolved = this.map_type(param.type_name, "parameter of method", param.value, param.line)
+            else:
+                if index < len(inferred_types) and inferred_types[index] != "" and inferred_types[index] != "unknown":
+                    set resolved = inferred_types[index]
+                else:
+                    set resolved = "long long"
+            result.append(resolved)
+            set index = index + 1
+        return result
+
+    method method_has_return(node):
+        if node.kind == "RETURN":
+            return true
+        for child in node.children:
+            if this.method_has_return(child):
+                return true
+        return false
+
+    method find_super_call(node):
+        if node.kind == "CALL" and len(node.children) > 0:
+            if node.children[0].kind == "NAME" and node.children[0].value == "super":
+                return node
+        for child in node.children:
+            set found = this.find_super_call(child)
+            if found != null:
+                return found
+        return null
+
+    method generate_method(node, class_name, parent_name, inferred_types, fields, overrides):
+        set body = node.children[len(node.children) - 1]
+        set params = []
+        set param_index = 0
+        while param_index < len(node.children) - 1:
+            params.append(node.children[param_index])
+            set param_index = param_index + 1
+        set param_types = this.method_param_types(params, inferred_types)
+        set ret_type = "void"
+        set signature = ""
+        set super_call = null
+        if node.value == "__init__":
+            set signature = class_name + "("
+            set super_call = this.find_super_call(body)
+            if super_call != null and parent_name == "":
+                this.errors.append("'super' requires a parent class in method '" + node.value + "' at line " + str(node.line))
+        else:
+            if node.type_name != "unknown":
+                set ret_type = this.map_type(node.type_name, "return type of method", node.value, node.line)
+            else:
+                set ret_type = this.infer_method_return_type(body, params, inferred_types, fields)
+                if ret_type == "" or ret_type == "unknown":
+                    set ret_type = "void"
+            if overrides:
+                set signature = "virtual " + ret_type + " " + node.value + "("
+            else:
+                set signature = ret_type + " " + node.value + "("
+        set index = 0
+        while index < len(params):
+            if index > 0:
+                set signature = signature + ", "
+            set parameter_type = param_types[index]
+            if parameter_type == "void":
+                set parameter_type = "long long"
+            set signature = signature + parameter_type + " " + params[index].value
+            set index = index + 1
+        set signature = signature + ")"
+        if overrides:
+            set signature = signature + " override"
+        if node.value == "__init__" and super_call != null and parent_name != "":
+            set signature = signature + " : " + this.expression(super_call)
+        this.line(1, signature + " {")
+        set saved_skip = this.skip_super_statements
+        set this.skip_super_statements = true
+        this.statement(body, 2)
+        set this.skip_super_statements = saved_skip
+        if ret_type != "void" and this.method_has_return(body) == false:
+            this.line(2, "return " + this.default_value(ret_type) + ";")
+        this.line(1, "}")
+
+    method generate_class(node, constructor_types, method_types):
+        set class_name = node.value
+        set parent_name = ""
+        set interface_name = ""
+        set interface_marker = node.value.find("::")
+        set colon = node.value.find(":")
+        if interface_marker >= 0:
+            set class_name = node.value[0:interface_marker]
+            set interface_name = node.value[interface_marker + 2:len(node.value)]
+        else:
+            if colon >= 0:
+                set class_name = node.value[0:colon]
+                set parent_name = node.value[colon + 1:len(node.value)]
+        set base_name = parent_name
+        if interface_name != "":
+            set base_name = interface_name
+        set header = "struct " + class_name
+        if base_name != "":
+            set header = header + " : " + base_name
+        set fields = {}
+        set methods = []
+        set method_inferred = {}
+        set body = node.children[0]
+        for child in body.children:
+            if child.kind == "METHOD":
+                set params = []
+                set index = 0
+                while index < len(child.children) - 1:
+                    params.append(child.children[index])
+                    set index = index + 1
+                set inferred = []
+                set i = 0
+                while i < len(params):
+                    inferred.append("")
+                    set i = i + 1
+                set call_types = []
+                if child.value == "__init__":
+                    call_types = constructor_types.get(class_name, [])
+                else:
+                    call_types = method_types.get(child.value, [])
+                set i = 0
+                while i < len(call_types) and i < len(inferred):
+                    inferred[i] = call_types[i]
+                    set i = i + 1
+                method_inferred[child.value] = inferred
+                this.infer_assignment_field_type(child.children[len(child.children) - 1], fields, params, inferred)
+                methods.append(child)
+            else:
+                this.infer_assignment_field_type(child, fields, [], [])
+        this.infer_fields_from_returns(body, fields, method_inferred)
+        for child in body.children:
+            if child.kind == "METHOD":
+                set params = []
+                set index = 0
+                while index < len(child.children) - 1:
+                    params.append(child.children[index])
+                    set index = index + 1
+                set inferred = method_inferred[child.value]
+                if child.value == "__init__":
+                    this.collect_constructor_param_types(child.children[len(child.children) - 1], params, inferred, fields)
+                this.infer_assignment_field_type(child.children[len(child.children) - 1], fields, params, inferred)
+        set field_names = []
+        for field_name in fields:
+            field_names.append(field_name)
+        for field_name in field_names:
+            if fields[field_name] == "unknown":
+                fields[field_name] = "long long"
+        this.line(0, header + " {")
+        for field_name in fields:
+            this.line(1, fields[field_name] + " " + field_name + ";")
+        if parent_name != "" or len(fields) > 0:
+            this.line(1, class_name + "() {}")
+        set saved_class = this.current_class
+        set saved_parent = this.current_class_parent
+        set this.current_class = class_name
+        set this.current_class_parent = parent_name
+        for method in methods:
+            set is_override = false
+            if interface_name != "" and method.value in this.interface_method_names:
+                set is_override = true
+            this.generate_method(method, class_name, parent_name, method_inferred[method.value], fields, is_override)
+        set this.current_class = saved_class
+        set this.current_class_parent = saved_parent
+        this.line(0, "};")
+
+    method collect_namespaces(node):
+        if node.kind == "NAMESPACE":
+            this.namespaces.append(node)
+            if node.value not in this.namespace_names:
+                this.namespace_names.append(node.value)
+            return
+        for child in node.children:
+            this.collect_namespaces(child)
+
+    method collect_functions(node):
+        if node.kind == "NAMESPACE":
+            return
+        if node.kind == "FUNCTION":
+            this.functions.append(node)
+            if node.type_name == "number" or node.type_name == "integer" or node.type_name == "real" or node.type_name == "complex" or node.type_name == "vector" or node.type_name == "matrix" or node.type_name == "buffer" or node.type_name == "boolean" or node.type_name == "text" or node.type_name == "array" or node.type_name == "null":
+                this.function_cpp_types[node.value] = this.map_type(node.type_name, "return type of function", node.value, node.line)
+        else:
+            for child in node.children:
+                this.collect_functions(child)
+
+    method collect_call_types(node, constructor_types, method_types):
+        if node.kind == "CALL" and len(node.children) > 0:
+            set callee = node.children[0]
+            set arg_types = []
+            set empty_fields = {}
+            set index = 1
+            if callee.kind == "NAME" and callee.value == "new" and len(node.children) > 1:
+                set class_name = node.children[1].value
+                set index = 2
+                while index < len(node.children):
+                    arg_types.append(this.infer_cpp_type(node.children[index], [], [], empty_fields))
+                    set index = index + 1
+                constructor_types[class_name] = arg_types
+            else:
+                if callee.kind == "MEMBER" and this.namespaced_call(node) == "":
+                    while index < len(node.children):
+                        arg_types.append(this.infer_cpp_type(node.children[index], [], [], empty_fields))
+                        set index = index + 1
+                    method_types[callee.value] = arg_types
+        for child in node.children:
+            this.collect_call_types(child, constructor_types, method_types)
+
+    method map_type(type_name, where, name, line):
+        if type_name == "unknown" or type_name == "number" or type_name == "integer":
+            return "long long"
+        if type_name == "real":
+            return "double"
+        if type_name == "complex":
+            return "std::complex<double>"
+        if type_name == "vector":
+            return "std::vector<double>"
+        if type_name == "matrix":
+            return "std::vector<std::vector<double>>"
+        if type_name == "buffer":
+            return "qm_buffer"
+        if type_name == "boolean":
+            return "bool"
+        if type_name == "text":
+            return "std::string"
+        if type_name == "array":
+            return "std::vector<long long>"
+        if type_name == "null":
+            return "void"
+        if type_name in this.interface_names:
+            return type_name
+        this.errors.append("C++ backend does not support type '" + type_name + "' for " + where + " '" + name + "' at line " + str(line) + "")
+        return "long long"
+
+    method default_value(cpp_type):
+        if cpp_type == "double":
+            return "0.0"
+        if cpp_type == "std::complex<double>":
+            return "std::complex<double>(0.0, 0.0)"
+        if cpp_type == "std::vector<double>":
+            return "{}"
+        if cpp_type == "std::vector<std::vector<double>>":
+            return "{}"
+        if cpp_type == "qm_buffer":
+            return "{}"
+        if cpp_type == "bool":
+            return "false"
+        if cpp_type == "std::string":
+            return "\"\""
+        if cpp_type == "std::vector<long long>":
+            return "{}"
+        return "0"
+
+    method generate_namespace_functions(node):
+        if node.kind == "FUNCTION":
+            this.generate_function(node)
+            return
+        for child in node.children:
+            this.generate_namespace_functions(child)
+
+    method generate_namespace(node):
+        set saved_namespace = this.current_namespace
+        set this.current_namespace = node.value
+        this.line(0, "namespace " + node.value + " {")
+        this.generate_namespace_functions(node)
+        this.line(0, "}")
+        set this.current_namespace = saved_namespace
+
+    method generate_function(node):
+        set saved_return_type = this.current_return_type
+        set saved_type_env = this.type_env
+        this.type_env = {}
+        set ret_type = this.map_type(node.type_name, "return type of function", node.value, node.line)
+        set semantic_name = this.semantic_function_key(node.value, this.current_namespace)
+        this.function_cpp_types[semantic_name] = ret_type
+        set this.current_return_type = ret_type
+        set signature = ret_type + " " + node.value + "("
+        set index = 0
+        while index < len(node.children) - 1:
+            if index > 0:
+                set signature = signature + ", "
+            set parameter = node.children[index]
+            set parameter_type = this.map_type(parameter.type_name, "parameter of function", node.value, parameter.line)
+            if parameter_type == "void":
+                set parameter_type = "long long"
+            this.type_env[parameter.value] = parameter_type
+            set signature = signature + parameter_type + " " + parameter.value
+            set index = index + 1
+        this.line(0, signature + ") {")
+        this.statement(node.children[len(node.children) - 1], 1)
+        if ret_type == "void":
+            this.line(1, "return;")
+        else:
+            this.line(1, "return " + this.default_value(ret_type) + ";")
+        this.line(0, "}")
+        set this.current_return_type = saved_return_type
+        set this.type_env = saved_type_env
+
+    method generate(tree):
+        this.lines = []
+        this.errors = []
+        this.functions = []
+        this.repeat_index = 0
+        this.range_index = 0
+        this.includes = []
+        this.classes = []
+        this.interfaces = []
+        this.interface_names = []
+        this.interface_method_names = []
+        this.interface_method_types = {}
+        this.type_env = {}
+        this.function_cpp_types = {}
+        this.namespace_names = []
+        this.namespaces = []
+        this.current_namespace = ""
+        this.collect_interfaces(tree)
+        this.collect_interface_methods(tree)
+        this.collect_namespaces(tree)
+        this.collect_functions(tree)
+        this.collect_includes(tree)
+        this.collect_classes(tree)
+        set constructor_types = {}
+        set method_types = {}
+        this.collect_call_types(tree, constructor_types, method_types)
+        this.line(0, "#include <iostream>")
+        this.line(0, "#include <string>")
+        this.line(0, "#include <cmath>")
+        this.line(0, "#include <vector>")
+        this.line(0, "#include <stdexcept>")
+        this.line(0, "#include <cstddef>")
+        this.line(0, "#include <complex>")
+        this.line(0, "#include <sstream>")
+        for include_line in this.includes:
+            this.line(0, include_line)
+        this.line(0, "")
+        this.line(0, "using qm_buffer = std::vector<long long>;")
+        this.line(0, "static bool qm_text_contains(const std::string& text, const std::string& part) {")
+        this.line(1, "return text.find(part) != std::string::npos;")
+        this.line(0, "}")
+        this.line(0, "template <typename C, typename V>")
+        this.line(0, "static bool qm_collection_contains(const C& values, const V& needle) {")
+        this.line(1, "for (const auto& item : values) {")
+        this.line(2, "if (item == needle) return true;")
+        this.line(1, "}")
+        this.line(1, "return false;")
+        this.line(0, "}")
+        this.line(0, "template <typename T>")
+        this.line(0, "T& qm_index(std::vector<T>& values, long long index) {")
+        this.line(1, "const auto size = static_cast<long long>(values.size());")
+        this.line(1, "if (index < 0) index += size;")
+        this.line(1, 'if (index < 0 || index >= size) throw std::out_of_range("Quantamania array index out of range");')
+        this.line(1, "return values[static_cast<std::size_t>(index)];")
+        this.line(0, "}")
+        this.line(0, "template <typename T>")
+        this.line(0, "const T& qm_index(const std::vector<T>& values, long long index) {")
+        this.line(1, "const auto size = static_cast<long long>(values.size());")
+        this.line(1, "if (index < 0) index += size;")
+        this.line(1, 'if (index < 0 || index >= size) throw std::out_of_range("Quantamania array index out of range");')
+        this.line(1, "return values[static_cast<std::size_t>(index)];")
+        this.line(0, "}")
+        this.line(0, "")
+        this.line(0, "qm_buffer qm_make_buffer(const std::vector<long long>& values) {")
+        this.line(1, "for (std::size_t i = 0; i < values.size(); ++i) {")
+        this.line(2, "if (values[i] < 0 || values[i] > 255) throw std::out_of_range(\"Quantamania buffer byte out of range\");")
+        this.line(1, "}")
+        this.line(1, "return values;")
+        this.line(0, "}")
+        this.line(0, "")
+        this.line(0, "void qm_buffer_set(qm_buffer& values, long long index, long long value) {")
+        this.line(1, "if (value < 0 || value > 255) throw std::out_of_range(\"Quantamania buffer byte out of range\");")
+        this.line(1, "qm_index(values, index) = value;")
+        this.line(0, "}")
+        this.line(0, "")
+        this.line(0, "qm_buffer qm_buffer_append(qm_buffer& values, long long value) {")
+        this.line(1, "if (value < 0 || value > 255) throw std::out_of_range(\"Quantamania buffer byte out of range\");")
+        this.line(1, "values.push_back(value);")
+        this.line(1, "return values;")
+        this.line(0, "}")
+        this.line(0, "")
+        this.line(0, "qm_buffer qm_buffer_slice(const qm_buffer& values, long long start, long long end) {")
+        this.line(1, "const auto size = static_cast<long long>(values.size());")
+        this.line(1, "if (start < 0) start += size;")
+        this.line(1, "if (end < 0) end += size;")
+        this.line(1, "if (start < 0 || end < 0 || start > end || end > size) throw std::out_of_range(\"Quantamania buffer slice out of range\");")
+        this.line(1, "qm_buffer out;")
+        this.line(1, "for (long long i = start; i < end; ++i) out.push_back(values[static_cast<std::size_t>(i)]);")
+        this.line(1, "return out;")
+        this.line(0, "}")
+        this.line(0, "")
+        this.line(0, "qm_buffer qm_buffer_xor(const qm_buffer& left, const qm_buffer& right) {")
+        this.line(1, "if (left.size() != right.size()) throw std::invalid_argument(\"Quantamania buffer size mismatch\");")
+        this.line(1, "qm_buffer out(left.size());")
+        this.line(1, "for (std::size_t i = 0; i < left.size(); ++i) out[i] = left[i] ^ right[i];")
+        this.line(1, "return out;")
+        this.line(0, "}")
+        this.line(0, "")
+        this.line(0, "bool qm_buffer_equal(const qm_buffer& left, const qm_buffer& right) {")
+        this.line(1, "return left == right;")
+        this.line(0, "}")
+        this.line(0, "")
+        this.line(0, "template <typename T>")
+        this.line(0, "long long qm_len(const T& value) {")
+        this.line(1, "return static_cast<long long>(value.size());")
+        this.line(0, "}")
+        this.line(0, "")
+        this.line(0, "long long qm_shift_left(long long value, long long count) {")
+        this.line(1, "if (count < 0) throw std::invalid_argument(\"negative shift count\");")
+        this.line(1, "if (count >= 63) return 0;")
+        this.line(1, "return value << count;")
+        this.line(0, "}")
+        this.line(0, "")
+        this.line(0, "long long qm_shift_right(long long value, long long count) {")
+        this.line(1, "if (count < 0) throw std::invalid_argument(\"negative shift count\");")
+        this.line(1, "if (count >= 63) return value < 0 ? -1 : 0;")
+        this.line(1, "return value >> count;")
+        this.line(0, "}")
+        this.line(0, "")
+        this.line(0, "std::string qm_complex_to_string(const std::complex<double>& value) {")
+        this.line(1, "std::ostringstream out;")
+        this.line(1, "out << value.real();")
+        this.line(1, "if (value.imag() < 0) out << value.imag() << \"i\";")
+        this.line(1, "else out << \"+\" << value.imag() << \"i\";")
+        this.line(1, "return out.str();")
+        this.line(0, "}")
+        this.line(0, "")
+        this.line(0, "template <typename T>")
+        this.line(0, "std::vector<double> qm_to_vector(const std::vector<T>& values) {")
+        this.line(1, "std::vector<double> out(values.size());")
+        this.line(1, "for (std::size_t i = 0; i < values.size(); ++i) out[i] = static_cast<double>(values[i]);")
+        this.line(1, "return out;")
+        this.line(0, "}")
+        this.line(0, "")
+        this.line(0, "inline const std::vector<double>& qm_to_vector(const std::vector<double>& values) { return values; }")
+        this.line(0, "")
+        this.line(0, "template <typename Row>")
+        this.line(0, "std::vector<std::vector<double>> qm_to_matrix(const std::vector<Row>& rows) {")
+        this.line(1, "std::vector<std::vector<double>> out;")
+        this.line(1, "out.reserve(rows.size());")
+        this.line(1, "for (std::size_t i = 0; i < rows.size(); ++i) out.push_back(qm_to_vector(rows[i]));")
+        this.line(1, "return out;")
+        this.line(0, "}")
+        this.line(0, "")
+        this.line(0, "inline const std::vector<std::vector<double>>& qm_to_matrix(const std::vector<std::vector<double>>& rows) { return rows; }")
+        this.line(0, "")
+        this.line(0, "std::vector<double> qm_vector_scale(const std::vector<double>& values, double factor) {")
+        this.line(1, "std::vector<double> out(values.size());")
+        this.line(1, "for (std::size_t i = 0; i < values.size(); ++i) out[i] = values[i] * factor;")
+        this.line(1, "return out;")
+        this.line(0, "}")
+        this.line(0, "")
+        this.line(0, "std::vector<double> qm_vector_add(const std::vector<double>& a, const std::vector<double>& b) {")
+        this.line(1, "if (a.size() != b.size()) throw std::invalid_argument(\"vector size mismatch\");")
+        this.line(1, "std::vector<double> out(a.size());")
+        this.line(1, "for (std::size_t i = 0; i < a.size(); ++i) out[i] = a[i] + b[i];")
+        this.line(1, "return out;")
+        this.line(0, "}")
+        this.line(0, "")
+        this.line(0, "std::vector<double> qm_vector_sub(const std::vector<double>& a, const std::vector<double>& b) {")
+        this.line(1, "if (a.size() != b.size()) throw std::invalid_argument(\"vector size mismatch\");")
+        this.line(1, "std::vector<double> out(a.size());")
+        this.line(1, "for (std::size_t i = 0; i < a.size(); ++i) out[i] = a[i] - b[i];")
+        this.line(1, "return out;")
+        this.line(0, "}")
+        this.line(0, "")
+        this.line(0, "double qm_vector_dot(const std::vector<double>& a, const std::vector<double>& b) {")
+        this.line(1, "if (a.size() != b.size()) throw std::invalid_argument(\"vector size mismatch\");")
+        this.line(1, "double result = 0.0;")
+        this.line(1, "for (std::size_t i = 0; i < a.size(); ++i) result += a[i] * b[i];")
+        this.line(1, "return result;")
+        this.line(0, "}")
+        this.line(0, "")
+        this.line(0, "std::string qm_vector_to_string(const std::vector<double>& values) {")
+        this.line(1, "std::ostringstream out;")
+        this.line(1, "out << \"[\";")
+        this.line(1, "for (std::size_t i = 0; i < values.size(); ++i) {")
+        this.line(2, "if (i > 0) out << \", \";")
+        this.line(2, "out << values[i];")
+        this.line(1, "}")
+        this.line(1, "out << \"]\";")
+        this.line(1, "return out.str();")
+        this.line(0, "}")
+        this.line(0, "")
+        this.line(0, "std::vector<std::vector<double>> qm_matrix_add(const std::vector<std::vector<double>>& a, const std::vector<std::vector<double>>& b) {")
+        this.line(1, "if (a.size() != b.size()) throw std::invalid_argument(\"matrix size mismatch\");")
+        this.line(1, "std::vector<std::vector<double>> out(a.size());")
+        this.line(1, "for (std::size_t i = 0; i < a.size(); ++i) {")
+        this.line(2, "if (a[i].size() != b[i].size()) throw std::invalid_argument(\"matrix size mismatch\");")
+        this.line(2, "out[i].resize(a[i].size());")
+        this.line(2, "for (std::size_t j = 0; j < a[i].size(); ++j) out[i][j] = a[i][j] + b[i][j];")
+        this.line(1, "}")
+        this.line(1, "return out;")
+        this.line(0, "}")
+        this.line(0, "")
+        this.line(0, "std::vector<std::vector<double>> qm_matrix_sub(const std::vector<std::vector<double>>& a, const std::vector<std::vector<double>>& b) {")
+        this.line(1, "if (a.size() != b.size()) throw std::invalid_argument(\"matrix size mismatch\");")
+        this.line(1, "std::vector<std::vector<double>> out(a.size());")
+        this.line(1, "for (std::size_t i = 0; i < a.size(); ++i) {")
+        this.line(2, "if (a[i].size() != b[i].size()) throw std::invalid_argument(\"matrix size mismatch\");")
+        this.line(2, "out[i].resize(a[i].size());")
+        this.line(2, "for (std::size_t j = 0; j < a[i].size(); ++j) out[i][j] = a[i][j] - b[i][j];")
+        this.line(1, "}")
+        this.line(1, "return out;")
+        this.line(0, "}")
+        this.line(0, "")
+        this.line(0, "std::vector<std::vector<double>> qm_matrix_mul(const std::vector<std::vector<double>>& a, const std::vector<std::vector<double>>& b) {")
+        this.line(1, "if (a.empty() || b.empty()) throw std::invalid_argument(\"empty matrix\");")
+        this.line(1, "const std::size_t rows = a.size();")
+        this.line(1, "const std::size_t inner = b.size();")
+        this.line(1, "const std::size_t cols = b[0].size();")
+        this.line(1, "std::vector<std::vector<double>> out(rows, std::vector<double>(cols, 0.0));")
+        this.line(1, "for (std::size_t i = 0; i < rows; ++i) {")
+        this.line(2, "if (a[i].size() != inner) throw std::invalid_argument(\"matrix size mismatch\");")
+        this.line(2, "for (std::size_t k = 0; k < inner; ++k) {")
+        this.line(3, "if (b[k].size() != cols) throw std::invalid_argument(\"matrix size mismatch\");")
+        this.line(3, "for (std::size_t j = 0; j < cols; ++j) out[i][j] += a[i][k] * b[k][j];")
+        this.line(2, "}")
+        this.line(1, "}")
+        this.line(1, "return out;")
+        this.line(0, "}")
+        this.line(0, "")
+        this.line(0, "std::vector<double> qm_matrix_vector_mul(const std::vector<std::vector<double>>& a, const std::vector<double>& v) {")
+        this.line(1, "if (a.empty()) throw std::invalid_argument(\"empty matrix\");")
+        this.line(1, "const std::size_t rows = a.size();")
+        this.line(1, "std::vector<double> out(rows, 0.0);")
+        this.line(1, "for (std::size_t i = 0; i < rows; ++i) {")
+        this.line(2, "if (a[i].size() != v.size()) throw std::invalid_argument(\"matrix/vector size mismatch\");")
+        this.line(2, "for (std::size_t j = 0; j < v.size(); ++j) out[i] += a[i][j] * v[j];")
+        this.line(1, "}")
+        this.line(1, "return out;")
+        this.line(0, "}")
+        this.line(0, "")
+        this.line(0, "std::string qm_matrix_to_string(const std::vector<std::vector<double>>& values) {")
+        this.line(1, "std::ostringstream out;")
+        this.line(1, "out << \"[\";")
+        this.line(1, "for (std::size_t i = 0; i < values.size(); ++i) {")
+        this.line(2, "if (i > 0) out << \", \";")
+        this.line(2, "out << qm_vector_to_string(values[i]);")
+        this.line(1, "}")
+        this.line(1, "out << \"]\";")
+        this.line(1, "return out.str();")
+        this.line(0, "}")
+        this.line(0, "")
+        for interface_node in this.interfaces:
+            this.generate_interface(interface_node)
+        for namespace_node in this.namespaces:
+            this.generate_namespace(namespace_node)
+        for class_node in this.classes:
+            this.generate_class(class_node, constructor_types, method_types)
+        for function_node in this.functions:
+            this.generate_function(function_node)
+        this.line(0, "int main() {")
+        for top_node in tree.children:
+            if top_node.kind == "ENTRY":
+                this.statement(top_node, 1)
+            else:
+                if top_node.kind != "FUNCTION" and top_node.kind != "CLASS" and top_node.kind != "NAMESPACE" and top_node.kind != "INTERFACE":
+                    this.statement(top_node, 1)
+        this.line(1, "return 0;")
+        this.line(0, "}")
+        if len(this.errors) > 0:
+            return ""
+        return "\n".join(this.lines) + "\n"

@@ -1,0 +1,186 @@
+# Nanotechnology/IC-scale helpers (v0.40+v0.46). Scalar unit math only, no molecular simulation.
+namespace nano:
+    function density(mass: real, volume: real) -> real:
+        if volume <= 0.0:
+            return 0.0
+        else:
+            return mass / volume
+
+    function scaled_length(value: real, factor: real) -> real:
+        return value * factor
+
+    function sphere_surface_area(radius: real) -> real:
+        return 4.0 * 3.141592653589793 * radius * radius
+
+    function sphere_volume(radius: real) -> real:
+        return (4.0 / 3.0) * 3.141592653589793 * radius * radius * radius
+
+    function aspect_ratio(length: real, width: real) -> real:
+        if width == 0.0:
+            return 0.0
+        else:
+            return length / width
+
+    function scale_to_nanometers(value_meters: real) -> real:
+        return value_meters * 1000000000.0
+
+    function ohms_law_voltage(current: real, resistance: real) -> real:
+        return current * resistance
+
+    function capacitance_qv(charge: real, voltage: real) -> real:
+        if voltage == 0.0:
+            return 0.0
+        else:
+            return charge / voltage
+
+    function series_resistance(r1: real, r2: real) -> real:
+        return r1 + r2
+
+    function parallel_resistance(r1: real, r2: real) -> real:
+        set denom = r1 + r2
+        if denom == 0.0:
+            return 0.0
+        else:
+            return (r1 * r2) / denom
+
+    function rc_time_constant(resistance: real, capacitance: real) -> real:
+        return resistance * capacitance
+
+    function feature_density(count: real, area: real) -> real:
+        if area == 0.0:
+            return 0.0
+        else:
+            return count / area
+
+    function current_from_vr(voltage: real, resistance: real) -> real:
+        if resistance == 0.0:
+            return 0.0
+        else:
+            return voltage / resistance
+
+    function power_vi(voltage: real, current: real) -> real:
+        return voltage * current
+
+    function energy_pt(power: real, time: real) -> real:
+        return power * time
+
+    function period_from_frequency(freq: real) -> real:
+        if freq == 0.0:
+            return 0.0
+        else:
+            return 1.0 / freq
+
+    function frequency_from_period(period: real) -> real:
+        if period == 0.0:
+            return 0.0
+        else:
+            return 1.0 / period
+
+    function wavelength(speed: real, frequency: real) -> real:
+        if frequency == 0.0:
+            return 0.0
+        else:
+            return speed / frequency
+
+    function resistivity_ral(resistance: real, area: real, length: real) -> real:
+        if length == 0.0:
+            return 0.0
+        else:
+            return resistance * area / length
+
+    function charge_from_cv(capacitance: real, voltage: real) -> real:
+        return capacitance * voltage
+
+    function conductance(resistance: real) -> real:
+        if resistance == 0.0:
+            return 0.0
+        else:
+            return 1.0 / resistance
+
+    function force_ma(mass: real, acceleration: real) -> real:
+        return mass * acceleration
+
+    function kinetic_energy(mass: real, velocity: real) -> real:
+        return 0.5 * mass * velocity * velocity
+
+    function momentum(mass: real, velocity: real) -> real:
+        return mass * velocity
+
+    function potential_energy_mgh(mass: real, gravity: real, height: real) -> real:
+        return mass * gravity * height
+
+    function resistance_from_vi(voltage: real, current: real) -> real:
+        if current == 0.0:
+            return 0.0
+        else:
+            return voltage / current
+
+    function voltage_divider(vin: real, r1: real, r2: real) -> real:
+        set denom = r1 + r2
+        if denom == 0.0:
+            return 0.0
+        else:
+            return vin * r2 / denom
+
+    function work_fd(force: real, distance: real) -> real:
+        return force * distance
+
+    function power_iv(current: real, voltage: real) -> real:
+        return current * voltage
+
+    function pressure_fa(force: real, area: real) -> real:
+        if area == 0.0:
+            return 0.0
+        else:
+            return force / area
+
+    function acceleration_fm(force: real, mass: real) -> real:
+        if mass == 0.0:
+            return 0.0
+        else:
+            return force / mass
+
+    function ohmic_power_vr(voltage: real, resistance: real) -> real:
+        if resistance == 0.0:
+            return 0.0
+        else:
+            return (voltage * voltage) / resistance
+
+    function ohmic_power_ir(current: real, resistance: real) -> real:
+        return current * current * resistance
+
+    function capacitive_energy(capacitance: real, voltage: real) -> real:
+        return 0.5 * capacitance * voltage * voltage
+
+    function inductive_energy(inductance: real, current: real) -> real:
+        return 0.5 * inductance * current * current
+
+    function voltage_divider_vout(v_in: real, r1: real, r2: real) -> real:
+        set denom = r1 + r2
+        if denom == 0.0:
+            return 0.0
+        else:
+            return v_in * (r2 / denom)
+
+    function current_divider_i1(i_total: real, r1: real, r2: real) -> real:
+        set denom = r1 + r2
+        if denom == 0.0:
+            return 0.0
+        else:
+            return i_total * (r2 / denom)
+
+    function resistance_parallel(r1: real, r2: real) -> real:
+        set denom = r1 + r2
+        if denom == 0.0:
+            return 0.0
+        else:
+            return (r1 * r2) / denom
+
+    function power_watts(voltage: real, current: real) -> real:
+        return voltage * current
+
+    function power_kw(voltage: real, current: real) -> real:
+        return (voltage * current) / 1000.0
+
+    function energy_joules(power_watts: real, seconds: real) -> real:
+        return power_watts * seconds

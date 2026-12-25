@@ -1,0 +1,61 @@
+# Semantic predeclaration regression tests
+aim to main:
+    set source = "aim to main:\n    set answer = later(20, 22)\n    do print answer\nfunction later(a, b):\n    return a + b"
+    set lexer = QuantamaniaLexer(source)
+    set parser = QuantamaniaParser(lexer.scan())
+    set tree = parser.parse()
+    set semantic = QuantamaniaSemantic(tree)
+    if len(parser.errors) == 0 and semantic.verify():
+        do print "PASS semantic forward function reference"
+    else:
+        do print "FAIL semantic forward function reference"
+        for error in parser.errors:
+            do print error
+        for error in semantic.errors:
+            do print error
+
+    set duplicate_source = "function same():\n    return 1\nfunction same():\n    return 2\naim to main:\n    do print 0"
+    set duplicate_lexer = QuantamaniaLexer(duplicate_source)
+    set duplicate_parser = QuantamaniaParser(duplicate_lexer.scan())
+    set duplicate_tree = duplicate_parser.parse()
+    set duplicate_semantic = QuantamaniaSemantic(duplicate_tree)
+    if len(duplicate_parser.errors) == 0 and duplicate_semantic.verify() == false and len(duplicate_semantic.errors) > 0:
+        do print "PASS duplicate function rejection"
+    else:
+        do print "FAIL duplicate function rejection"
+
+    set arity_source = "function combine(a, b):\n    return a + b\naim to main:\n    set answer = combine(1)\n    do print answer"
+    set arity_lexer = QuantamaniaLexer(arity_source)
+    set arity_parser = QuantamaniaParser(arity_lexer.scan())
+    set arity_tree = arity_parser.parse()
+    set arity_semantic = QuantamaniaSemantic(arity_tree)
+    if len(arity_parser.errors) == 0 and arity_semantic.verify() == false and len(arity_semantic.errors) > 0:
+        do print "PASS function call arity validation"
+    else:
+        do print "FAIL function call arity validation"
+        for error in arity_semantic.errors:
+            do print error
+
+    set return_type_source = "function make_number():\n    return 42\naim to main:\n    set answer = make_number()\n    set invalid_text = \"wrong\"\n    set invalid_text = make_number()"
+    set return_type_lexer = QuantamaniaLexer(return_type_source)
+    set return_type_parser = QuantamaniaParser(return_type_lexer.scan())
+    set return_type_tree = return_type_parser.parse()
+    set return_type_semantic = QuantamaniaSemantic(return_type_tree)
+    if len(return_type_parser.errors) == 0 and return_type_semantic.verify() == false and len(return_type_semantic.errors) > 0:
+        do print "PASS function return type reaches call sites"
+    else:
+        do print "FAIL function return type reaches call sites"
+        for error in return_type_semantic.errors:
+            do print error
+
+    set inconsistent_source = "function unstable(flag):\n    if flag:\n        return 1\n    else:\n        return \"text\"\naim to main:\n    do print unstable(true)"
+    set inconsistent_lexer = QuantamaniaLexer(inconsistent_source)
+    set inconsistent_parser = QuantamaniaParser(inconsistent_lexer.scan())
+    set inconsistent_tree = inconsistent_parser.parse()
+    set inconsistent_semantic = QuantamaniaSemantic(inconsistent_tree)
+    if len(inconsistent_parser.errors) == 0 and inconsistent_semantic.verify() == false and len(inconsistent_semantic.errors) > 0:
+        do print "PASS inconsistent function return types rejected"
+    else:
+        do print "FAIL inconsistent function return types rejected"
+        for error in inconsistent_semantic.errors:
+            do print error

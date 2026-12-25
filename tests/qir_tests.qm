@@ -1,0 +1,464 @@
+# QIR lowering regression tests: tree shape, nesting, source locations and types.
+aim to main:
+    set source = "aim to main:\n    set count = 3\n    do print count + 4"
+    set lexer = QuantamaniaLexer(source)
+    set parser = QuantamaniaParser(lexer.scan())
+    set tree = parser.parse()
+    set lowerer = QuantamaniaQIRLowerer()
+    set program = lowerer.lower(tree)
+    set begins = 0
+    set ends = 0
+    set has_number_type = false
+    set has_source_line = false
+    for instruction in program.instructions:
+        if instruction.opcode == "BEGIN_NODE":
+            begins = begins + 1
+            if instruction.result_type == "number":
+                has_number_type = true
+            if instruction.source_line > 0:
+                has_source_line = true
+        if instruction.opcode == "END_NODE":
+            ends = ends + 1
+    if len(lowerer.errors) == 0 and program.verify() and begins == ends and begins > 0 and has_number_type and has_source_line:
+        do print "PASS QIR preserves AST structure and source locations"
+    else:
+        do print "FAIL QIR structure, source mapping, or static type tags"
+
+    set broken = IRProgram()
+    broken.emit_instruction(QIRInstruction("BEGIN_NODE", "PROGRAM", "", 1, 1, 1, 0, "none"))
+    broken.emit_instruction(QIRInstruction("END_NODE", "PROGRAM", "", 0, 1, 1, 0, "none"))
+    if broken.verify() == false:
+        do print "PASS QIR verifier rejects child-count corruption"
+    else:
+        do print "FAIL QIR verifier accepted malformed structure"
+
+
+    # QIR constant folding is deliberately limited to safe integer +, -, *.
+    set arithmetic_source = "aim to main:\n    set first = 6 + 4\n    set answer = (5 * 6) + 0\n    do print answer"
+    set arithmetic_lexer = QuantamaniaLexer(arithmetic_source)
+    set arithmetic_parser = QuantamaniaParser(arithmetic_lexer.scan())
+    set arithmetic_tree = arithmetic_parser.parse()
+    set arithmetic_lowerer = QuantamaniaQIRLowerer()
+    set arithmetic_qir = arithmetic_lowerer.lower(arithmetic_tree)
+    set qir_optimizer = QuantamaniaQIROptimizer()
+    set optimized_qir = qir_optimizer.optimize(arithmetic_qir)
+    set found_thirty = false
+    for instruction in optimized_qir.instructions:
+        if instruction.opcode == "BEGIN_NODE" and instruction.kind == "NUMBER" and instruction.value == "30":
+            found_thirty = true
+    if len(qir_optimizer.errors) == 0 and optimized_qir.verify() and qir_optimizer.folded_count == 3 and found_thirty:
+        do print "PASS QIR folds safe integer arithmetic and preserves tree validity"
+    else:
+        do print "FAIL QIR constant folding or structural verification"
+
+    # Division by zero and non-literal expressions must remain untouched.
+    set unsafe_source = "aim to main:\n    set divisor = 0\n    set answer = 9 / divisor"
+    set unsafe_lexer = QuantamaniaLexer(unsafe_source)
+    set unsafe_parser = QuantamaniaParser(unsafe_lexer.scan())
+    set unsafe_tree = unsafe_parser.parse()
+    set unsafe_lowerer = QuantamaniaQIRLowerer()
+    set unsafe_qir = unsafe_lowerer.lower(unsafe_tree)
+    set safe_optimizer = QuantamaniaQIROptimizer()
+    set safe_qir = safe_optimizer.optimize(unsafe_qir)
+    if safe_optimizer.folded_count == 0 and safe_qir.verify():
+        do print "PASS QIR leaves runtime-dependent arithmetic unchanged"
+    else:
+        do print "FAIL QIR changed runtime-dependent arithmetic"
+
+
+    # Optimized QIR must be reconstructable and preserve source metadata.
+    set rebuilder = QuantamaniaQIRRebuilder()
+    set rebuilt_tree = rebuilder.rebuild(optimized_qir)
+    set rebuilt_has_folded_value = false
+    set rebuilt_has_source_line = false
+    if rebuilt_tree != null:
+        for top_node in rebuilt_tree.children:
+            if top_node.kind == "ENTRY":
+                for block_node in top_node.children:
+                    for statement in block_node.children:
+                        if statement.line > 0:
+                            rebuilt_has_source_line = true
+                        if statement.kind == "DECLARE" and len(statement.children) > 1:
+                            if statement.children[1].kind == "NUMBER" and statement.children[1].value == "30":
+                                rebuilt_has_folded_value = true
+    if len(rebuilder.errors) == 0 and rebuilt_tree != null and rebuilt_has_source_line and rebuilt_has_folded_value:
+        do print "PASS optimized QIR reconstructs source-mapped AST"
+    else:
+        do print "FAIL optimized QIR AST reconstruction or source mapping"
+
+    set malformed_qir = IRProgram()
+    malformed_qir.emit_instruction(QIRInstruction("BEGIN_NODE", "PROGRAM", "", 0, 1, 1, 0, "none"))
+    set malformed_rebuilder = QuantamaniaQIRRebuilder()
+    set malformed_tree = malformed_rebuilder.rebuild(malformed_qir)
+    if malformed_tree == null and len(malformed_rebuilder.errors) > 0:
+        do print "PASS QIR rebuilder rejects malformed instruction streams"
+    else:
+        do print "FAIL QIR rebuilder accepted malformed instruction streams"
+
+
+    # Structural verifier rejects streams that were previously accepted:
+    # empty input, unknown opcodes, and multiple independent roots.
+    set empty_qir = IRProgram()
+    if empty_qir.verify() == false:
+        do print "PASS QIR verifier rejects empty streams"
+    else:
+        do print "FAIL QIR verifier accepted empty stream"
+
+    set unknown_qir = IRProgram()
+    unknown_qir.emit_instruction(QIRInstruction("SIDE_EFFECT", "PROGRAM", "", 0, 1, 1, 0, "none"))
+    if unknown_qir.verify() == false:
+        do print "PASS QIR verifier rejects unknown opcodes"
+    else:
+        do print "FAIL QIR verifier accepted unknown opcode"
+
+    set multiple_roots_qir = IRProgram()
+    multiple_roots_qir.emit_instruction(QIRInstruction("BEGIN_NODE", "PROGRAM", "", 0, 1, 1, 0, "none"))
+    multiple_roots_qir.emit_instruction(QIRInstruction("END_NODE", "PROGRAM", "", 0, 1, 1, 0, "none"))
+    multiple_roots_qir.emit_instruction(QIRInstruction("BEGIN_NODE", "PROGRAM", "", 0, 2, 1, 0, "none"))
+    multiple_roots_qir.emit_instruction(QIRInstruction("END_NODE", "PROGRAM", "", 0, 2, 1, 0, "none"))
+    if multiple_roots_qir.verify() == false:
+        do print "PASS QIR verifier rejects multiple roots"
+    else:
+        do print "FAIL QIR verifier accepted multiple roots"
+
+
+    set mismatched_location_qir = IRProgram()
+    mismatched_location_qir.emit_instruction(QIRInstruction("BEGIN_NODE", "PROGRAM", "", 0, 4, 2, 0, "none"))
+    mismatched_location_qir.emit_instruction(QIRInstruction("END_NODE", "PROGRAM", "", 0, 4, 3, 0, "none"))
+    if mismatched_location_qir.verify() == false:
+        do print "PASS QIR verifier rejects mismatched source metadata"
+    else:
+        do print "FAIL QIR verifier accepted mismatched source metadata"
+
+    set malformed_end_qir = IRProgram()
+    malformed_end_qir.emit_instruction(QIRInstruction("BEGIN_NODE", "PROGRAM", "", 0, 1, 1, 0, "none"))
+    malformed_end_qir.emit_instruction(QIRInstruction("END_NODE", "PROGRAM", "", 1, 1, 1, 0, "none"))
+    if malformed_end_qir.verify() == false:
+        do print "PASS QIR verifier rejects malformed END_NODE records"
+    else:
+        do print "FAIL QIR verifier accepted malformed END_NODE record"
+
+    # v0.5: generate bytecode from a QIR-native node view without rebuilding ASTNode.
+    set direct_qir_generator = QuantamaniaQIRBytecodeGenerator()
+    set direct_qir_code = direct_qir_generator.generate(optimized_qir)
+    set ast_reference_generator = QuantamaniaCodeGenerator()
+    set ast_reference_code = ast_reference_generator.generate(rebuilt_tree)
+    set qir_reader = QuantamaniaQIRTreeReader()
+    set qir_native_tree = qir_reader.read(optimized_qir)
+    if len(direct_qir_generator.errors) == 0 and len(qir_reader.errors) == 0 and qir_native_tree != null and str(direct_qir_code) == str(ast_reference_code):
+        do print "PASS QIR-native bytecode matches AST reference bytecode"
+    else:
+        do print "FAIL QIR-native bytecode differs from AST reference"
+
+    # v0.6: prove QIR backend uses its own selector implementation.
+    set qir_instruction_selector = QuantamaniaQIRInstructionSelector()
+    set independent_qir_code = qir_instruction_selector.generate(qir_native_tree)
+    if len(qir_instruction_selector.errors) == 0 and str(independent_qir_code) == str(ast_reference_code):
+        do print "PASS independent QIR instruction selector matches AST reference"
+    else:
+        do print "FAIL independent QIR instruction selector mismatch"
+
+    # v0.9: direct flat-stream selection; no QIRTreeNode construction.
+    set flat_selector = QuantamaniaQIRFlatInstructionSelector()
+    set flat_code = flat_selector.generate(optimized_qir)
+    set tree_reference_selector = QuantamaniaQIRInstructionSelector()
+    set tree_reference_code = tree_reference_selector.generate(qir_native_tree)
+    if len(flat_selector.errors) == 0 and str(flat_code) == str(tree_reference_code) and len(flat_selector.ends) == len(optimized_qir.instructions):
+        do print "PASS flat QIR selector matches tree reference without allocating QIR nodes"
+    else:
+        do print "FAIL flat QIR selector parity or offset index"
+
+    set invalid_flat_selector = QuantamaniaQIRFlatInstructionSelector()
+    set invalid_flat_code = invalid_flat_selector.generate(malformed_qir)
+    if invalid_flat_code == [] and len(invalid_flat_selector.errors) > 0:
+        do print "PASS flat QIR selector rejects malformed streams"
+    else:
+        do print "FAIL flat QIR selector accepted malformed stream"
+
+    # v0.82: safe integer comparison folding.
+    set compare_source = "aim to main:\n    if 3 < 5:\n        do print \"yes\"\n    if 4 == 5:\n        do print \"bad\"\n    else:\n        do print \"ok\""
+    set compare_lexer = QuantamaniaLexer(compare_source)
+    set compare_parser = QuantamaniaParser(compare_lexer.scan())
+    set compare_tree = compare_parser.parse()
+    set compare_lowerer = QuantamaniaQIRLowerer()
+    set compare_qir = compare_lowerer.lower(compare_tree)
+    set compare_optimizer = QuantamaniaQIROptimizer()
+    set compare_optimized = compare_optimizer.optimize(compare_qir)
+    set found_true = false
+    set found_false = false
+    for instruction in compare_optimized.instructions:
+        if instruction.opcode == "BEGIN_NODE" and instruction.kind == "BOOLEAN" and instruction.value == "true":
+            found_true = true
+        if instruction.opcode == "BEGIN_NODE" and instruction.kind == "BOOLEAN" and instruction.value == "false":
+            found_false = true
+    if len(compare_optimizer.errors) == 0 and compare_optimized.verify() and compare_optimizer.folded_count == 2 and found_true and found_false:
+        do print "PASS QIR folds safe integer comparisons"
+    else:
+        do print "FAIL QIR integer comparison folding"
+
+    # v0.83: safe unary integer negation folding.
+    set negate_source = "aim to main:\n    set value = -12\n    do print value"
+    set negate_lexer = QuantamaniaLexer(negate_source)
+    set negate_parser = QuantamaniaParser(negate_lexer.scan())
+    set negate_tree = negate_parser.parse()
+    set negate_lowerer = QuantamaniaQIRLowerer()
+    set negate_qir = negate_lowerer.lower(negate_tree)
+    set negate_optimizer = QuantamaniaQIROptimizer()
+    set negate_optimized = negate_optimizer.optimize(negate_qir)
+    set found_negative = false
+    for instruction in negate_optimized.instructions:
+        if instruction.opcode == "BEGIN_NODE" and instruction.kind == "NUMBER" and instruction.value == "-12":
+            found_negative = true
+    if len(negate_optimizer.errors) == 0 and negate_optimized.verify() and negate_optimizer.folded_count == 1 and found_negative:
+        do print "PASS QIR folds unary integer negation"
+    else:
+        do print "FAIL QIR unary integer negation folding"
+
+    # v0.84: safe unary boolean negation folding.
+    set not_source = "aim to main:\n    set flag = not true\n    do print flag"
+    set not_lexer = QuantamaniaLexer(not_source)
+    set not_parser = QuantamaniaParser(not_lexer.scan())
+    set not_tree = not_parser.parse()
+    set not_lowerer = QuantamaniaQIRLowerer()
+    set not_qir = not_lowerer.lower(not_tree)
+    set not_optimizer = QuantamaniaQIROptimizer()
+    set not_optimized = not_optimizer.optimize(not_qir)
+    set found_false_literal = false
+    for instruction in not_optimized.instructions:
+        if instruction.opcode == "BEGIN_NODE" and instruction.kind == "BOOLEAN" and instruction.value == "false":
+            found_false_literal = true
+    if len(not_optimizer.errors) == 0 and not_optimized.verify() and not_optimizer.folded_count == 1 and found_false_literal:
+        do print "PASS QIR folds unary boolean negation"
+    else:
+        do print "FAIL QIR unary boolean negation folding"
+
+    # v0.86: conservative folding of literal boolean and/or expressions.
+    set logical_source = "aim to main:\n    set left = true and false\n    set right = false or true"
+    set logical_lexer = QuantamaniaLexer(logical_source)
+    set logical_parser = QuantamaniaParser(logical_lexer.scan())
+    set logical_tree = logical_parser.parse()
+    set logical_lowerer = QuantamaniaQIRLowerer()
+    set logical_qir = logical_lowerer.lower(logical_tree)
+    set logical_optimizer = QuantamaniaQIROptimizer()
+    set logical_optimized = logical_optimizer.optimize(logical_qir)
+    set logical_binary_count = 0
+    for instruction in logical_optimized.instructions:
+        if instruction.opcode == "BEGIN_NODE" and instruction.kind == "BINARY":
+            set logical_binary_count = logical_binary_count + 1
+    if len(logical_optimizer.errors) == 0 and logical_optimized.verify() and logical_optimizer.folded_count == 2 and logical_binary_count == 0:
+        do print "PASS QIR folds boolean and/or literals"
+    else:
+        do print "FAIL QIR boolean and/or literal folding"
+
+    # v0.87: conservative folding of literal string concatenation.
+    set text_source = "aim to main:\n    set label = \"quantum\" + \"mania\""
+    set text_lexer = QuantamaniaLexer(text_source)
+    set text_parser = QuantamaniaParser(text_lexer.scan())
+    set text_tree = text_parser.parse()
+    set text_lowerer = QuantamaniaQIRLowerer()
+    set text_qir = text_lowerer.lower(text_tree)
+    set text_optimizer = QuantamaniaQIROptimizer()
+    set text_optimized = text_optimizer.optimize(text_qir)
+    set found_joined_text = false
+    set text_binary_count = 0
+    for instruction in text_optimized.instructions:
+        if instruction.opcode == "BEGIN_NODE" and instruction.kind == "STRING" and instruction.value == "quantummania":
+            found_joined_text = true
+        if instruction.opcode == "BEGIN_NODE" and instruction.kind == "BINARY":
+            set text_binary_count = text_binary_count + 1
+    if len(text_optimizer.errors) == 0 and text_optimized.verify() and text_optimizer.folded_count == 1 and found_joined_text and text_binary_count == 0:
+        do print "PASS QIR folds literal string concatenation"
+    else:
+        do print "FAIL QIR literal string concatenation folding"
+
+    # v0.88: bounded folding of integer exponent literals.
+    set power_source = "aim to main:\n    set value = 2 ^ 10"
+    set power_lexer = QuantamaniaLexer(power_source)
+    set power_parser = QuantamaniaParser(power_lexer.scan())
+    set power_tree = power_parser.parse()
+    set power_lowerer = QuantamaniaQIRLowerer()
+    set power_qir = power_lowerer.lower(power_tree)
+    set power_optimizer = QuantamaniaQIROptimizer()
+    set power_optimized = power_optimizer.optimize(power_qir)
+    set found_power = false
+    for instruction in power_optimized.instructions:
+        if instruction.opcode == "BEGIN_NODE" and instruction.kind == "NUMBER" and instruction.value == "1024":
+            found_power = true
+    if len(power_optimizer.errors) == 0 and power_optimized.verify() and power_optimizer.folded_count == 1 and found_power:
+        do print "PASS QIR folds bounded integer exponent literals"
+    else:
+        do print "FAIL QIR bounded integer exponent folding"
+
+    # v0.90: conservative folding of literal string equality and inequality.
+    set text_eq_source = "aim to main:\n    set same = \"quantum\" == \"quantum\"\n    set different = \"quantum\" != \"mania\""
+    set text_eq_lexer = QuantamaniaLexer(text_eq_source)
+    set text_eq_parser = QuantamaniaParser(text_eq_lexer.scan())
+    set text_eq_tree = text_eq_parser.parse()
+    set text_eq_lowerer = QuantamaniaQIRLowerer()
+    set text_eq_qir = text_eq_lowerer.lower(text_eq_tree)
+    set text_eq_optimizer = QuantamaniaQIROptimizer()
+    set text_eq_optimized = text_eq_optimizer.optimize(text_eq_qir)
+    set text_eq_binary_count = 0
+    for instruction in text_eq_optimized.instructions:
+        if instruction.opcode == "BEGIN_NODE" and instruction.kind == "BINARY":
+            set text_eq_binary_count = text_eq_binary_count + 1
+    if len(text_eq_optimizer.errors) == 0 and text_eq_optimized.verify() and text_eq_optimizer.folded_count == 2 and text_eq_binary_count == 0:
+        do print "PASS QIR folds literal string equality"
+    else:
+        do print "FAIL QIR literal string equality folding"
+
+    # v0.91: conservative folding of literal boolean equality and inequality.
+    set bool_eq_source = "aim to main:\n    set same = true == true\n    set different = true != false"
+    set bool_eq_lexer = QuantamaniaLexer(bool_eq_source)
+    set bool_eq_parser = QuantamaniaParser(bool_eq_lexer.scan())
+    set bool_eq_tree = bool_eq_parser.parse()
+    set bool_eq_lowerer = QuantamaniaQIRLowerer()
+    set bool_eq_qir = bool_eq_lowerer.lower(bool_eq_tree)
+    set bool_eq_optimizer = QuantamaniaQIROptimizer()
+    set bool_eq_optimized = bool_eq_optimizer.optimize(bool_eq_qir)
+    set bool_eq_binary_count = 0
+    for instruction in bool_eq_optimized.instructions:
+        if instruction.opcode == "BEGIN_NODE" and instruction.kind == "BINARY":
+            set bool_eq_binary_count = bool_eq_binary_count + 1
+    if len(bool_eq_optimizer.errors) == 0 and bool_eq_optimized.verify() and bool_eq_optimizer.folded_count == 2 and bool_eq_binary_count == 0:
+        do print "PASS QIR folds literal boolean equality"
+    else:
+        do print "FAIL QIR literal boolean equality folding"
+
+    # v0.93: conservative folding of literal membership expressions.
+    set membership_source = "aim to main:\n    set a = 2 in [1, 2, 3]\n    set b = \"an\" in \"quantum\""
+    set membership_lexer = QuantamaniaLexer(membership_source)
+    set membership_parser = QuantamaniaParser(membership_lexer.scan())
+    set membership_tree = membership_parser.parse()
+    set membership_lowerer = QuantamaniaQIRLowerer()
+    set membership_qir = membership_lowerer.lower(membership_tree)
+    set membership_optimizer = QuantamaniaQIROptimizer()
+    set membership_optimized = membership_optimizer.optimize(membership_qir)
+    set membership_binary_count = 0
+    set membership_true_count = 0
+    for instruction in membership_optimized.instructions:
+        if instruction.opcode == "BEGIN_NODE" and instruction.kind == "BINARY":
+            set membership_binary_count = membership_binary_count + 1
+        if instruction.opcode == "BEGIN_NODE" and instruction.kind == "BOOLEAN" and instruction.value == "true":
+            set membership_true_count = membership_true_count + 1
+    if len(membership_optimizer.errors) == 0 and membership_optimized.verify() and membership_optimizer.folded_count == 2 and membership_binary_count == 0 and membership_true_count == 2:
+        do print "PASS QIR folds literal membership"
+    else:
+        do print "FAIL QIR literal membership folding"
+
+    # v0.94: conservative folding of literal boolean xor expressions.
+    set xor_source = "aim to main:\n    set a = true xor false\n    set b = true xor true"
+    set xor_lexer = QuantamaniaLexer(xor_source)
+    set xor_parser = QuantamaniaParser(xor_lexer.scan())
+    set xor_tree = xor_parser.parse()
+    set xor_lowerer = QuantamaniaQIRLowerer()
+    set xor_qir = xor_lowerer.lower(xor_tree)
+    set xor_optimizer = QuantamaniaQIROptimizer()
+    set xor_optimized = xor_optimizer.optimize(xor_qir)
+    set xor_binary_count = 0
+    set xor_true_count = 0
+    for instruction in xor_optimized.instructions:
+        if instruction.opcode == "BEGIN_NODE" and instruction.kind == "BINARY":
+            set xor_binary_count = xor_binary_count + 1
+        if instruction.opcode == "BEGIN_NODE" and instruction.kind == "BOOLEAN" and instruction.value == "true":
+            set xor_true_count = xor_true_count + 1
+    if len(xor_optimizer.errors) == 0 and xor_optimized.verify() and xor_optimizer.folded_count == 2 and xor_binary_count == 0 and xor_true_count == 1:
+        do print "PASS QIR folds literal boolean xor"
+    else:
+        do print "FAIL QIR literal boolean xor folding"
+
+    # v0.95: conservative folding of literal text ordering comparisons.
+    set order_source = "aim to main:\n    set a = \"ant\" < \"bee\"\n    set b = \"bee\" >= \"ant\""
+    set order_lexer = QuantamaniaLexer(order_source)
+    set order_parser = QuantamaniaParser(order_lexer.scan())
+    set order_tree = order_parser.parse()
+    set order_lowerer = QuantamaniaQIRLowerer()
+    set order_qir = order_lowerer.lower(order_tree)
+    set order_optimizer = QuantamaniaQIROptimizer()
+    set order_optimized = order_optimizer.optimize(order_qir)
+    set order_binary_count = 0
+    set order_true_count = 0
+    for instruction in order_optimized.instructions:
+        if instruction.opcode == "BEGIN_NODE" and instruction.kind == "BINARY":
+            set order_binary_count = order_binary_count + 1
+        if instruction.opcode == "BEGIN_NODE" and instruction.kind == "BOOLEAN" and instruction.value == "true":
+            set order_true_count = order_true_count + 1
+    if len(order_optimizer.errors) == 0 and order_optimized.verify() and order_optimizer.folded_count == 2 and order_binary_count == 0 and order_true_count == 2:
+        do print "PASS QIR folds literal text ordering"
+    else:
+        do print "FAIL QIR literal text ordering folding"
+
+    # v0.96: conservative folding of len() on bounded literal arrays.
+    set len_source = "aim to main:\n    set total = len([1, 2, 3, 4])"
+    set len_lexer = QuantamaniaLexer(len_source)
+    set len_parser = QuantamaniaParser(len_lexer.scan())
+    set len_tree = len_parser.parse()
+    set len_lowerer = QuantamaniaQIRLowerer()
+    set len_qir = len_lowerer.lower(len_tree)
+    set len_optimizer = QuantamaniaQIROptimizer()
+    set len_optimized = len_optimizer.optimize(len_qir)
+    set found_len = false
+    for instruction in len_optimized.instructions:
+        if instruction.opcode == "BEGIN_NODE" and instruction.kind == "NUMBER" and instruction.value == "4":
+            found_len = true
+    if len(len_optimizer.errors) == 0 and len_optimized.verify() and len_optimizer.folded_count == 1 and found_len:
+        do print "PASS QIR folds bounded literal array length"
+    else:
+        do print "FAIL QIR bounded literal array length folding"
+
+    # v0.97: conservative folding of len() on literal strings.
+    set slen_source = "aim to main:\n    set total = len(\"quantum\")"
+    set slen_lexer = QuantamaniaLexer(slen_source)
+    set slen_parser = QuantamaniaParser(slen_lexer.scan())
+    set slen_tree = slen_parser.parse()
+    set slen_lowerer = QuantamaniaQIRLowerer()
+    set slen_qir = slen_lowerer.lower(slen_tree)
+    set slen_optimizer = QuantamaniaQIROptimizer()
+    set slen_optimized = slen_optimizer.optimize(slen_qir)
+    set found_slen = false
+    for instruction in slen_optimized.instructions:
+        if instruction.opcode == "BEGIN_NODE" and instruction.kind == "NUMBER" and instruction.value == "7":
+            set found_slen = true
+    if len(slen_optimizer.errors) == 0 and slen_optimized.verify() and slen_optimizer.folded_count == 1 and found_slen:
+        do print "PASS QIR folds literal string length"
+    else:
+        do print "FAIL QIR literal string length folding"
+
+    # v0.98: conservative folding of empty literal array len/membership.
+    set empty_source = "aim to main:\n    set a = len([])\n    set b = 2 in []"
+    set empty_lexer = QuantamaniaLexer(empty_source)
+    set empty_parser = QuantamaniaParser(empty_lexer.scan())
+    set empty_tree = empty_parser.parse()
+    set empty_lowerer = QuantamaniaQIRLowerer()
+    set empty_qir = empty_lowerer.lower(empty_tree)
+    set empty_optimizer = QuantamaniaQIROptimizer()
+    set empty_optimized = empty_optimizer.optimize(empty_qir)
+    set found_empty_len = false
+    set found_empty_in = false
+    for instruction in empty_optimized.instructions:
+        if instruction.opcode == "BEGIN_NODE" and instruction.kind == "NUMBER" and instruction.value == "0":
+            found_empty_len = true
+        if instruction.opcode == "BEGIN_NODE" and instruction.kind == "BOOLEAN" and instruction.value == "false":
+            found_empty_in = true
+    if len(empty_optimizer.errors) == 0 and empty_optimized.verify() and empty_optimizer.folded_count == 2 and found_empty_len and found_empty_in:
+        do print "PASS QIR folds empty literal array len/membership"
+    else:
+        do print "FAIL QIR empty literal array len/membership folding"
+
+    # v0.99: hardening - empty string len and empty-needle string membership fold.
+    set es_source = "aim to main:\n    set a = len(\"\" + \"\")"
+    set es_lexer = QuantamaniaLexer(es_source)
+    set es_parser = QuantamaniaParser(es_lexer.scan())
+    set es_tree = es_parser.parse()
+    set es_lowerer = QuantamaniaQIRLowerer()
+    set es_qir = es_lowerer.lower(es_tree)
+    set es_optimizer = QuantamaniaQIROptimizer()
+    set es_optimized = es_optimizer.optimize(es_qir)
+    set found_es_len = false
+    for instruction in es_optimized.instructions:
+        if instruction.opcode == "BEGIN_NODE" and instruction.kind == "NUMBER" and instruction.value == "0":
+            found_es_len = true
+    if len(es_optimizer.errors) == 0 and es_optimized.verify() and es_optimizer.folded_count >= 1 and found_es_len:
+        do print "PASS QIR folds empty string concatenation to zero-length result"
+    else:
+        do print "FAIL QIR empty string concat/len hardening"

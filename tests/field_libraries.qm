@@ -1,0 +1,19 @@
+# v0.40 regression: initial field-specific libraries authored in Quantamania source
+aim to main:
+    set a = buffer([1, 2])
+    set b = buffer([3, 0])
+    set masked = security.xor_mask(a, b)
+    do print security.byte_sum(buffer([1, 2, 3]))
+    do print masked[0]
+    do print masked[1]
+    if security.in_byte_range(255):
+        do print "byte ok"
+    do print sys.clamp_index(9, 5)
+    if sys.is_power_of_two(8):
+        do print "power of two"
+    do print ml.relu(-2.0)
+    do print ml.mean(vector([1.0, 2.0, 3.0]))
+    do print hdl.parity_bit(7)
+    do print hdl.bus_sum(3, 4)
+    do print nano.density(10.0, 2.0)
+    do print nano.scaled_length(2.0, 3.0)

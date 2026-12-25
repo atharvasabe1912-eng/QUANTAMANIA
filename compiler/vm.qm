@@ -1,0 +1,1055 @@
+# Stack virtual machine for Phase 1 expressions, arrays, loops and functions
+class QuantamaniaVMBuffer:
+    init(values):
+        set this.values = values
+
+    method copy_values():
+        set copied = []
+        for value in this.values:
+            copied.append(value)
+        return copied
+
+class QuantamaniaVMVector:
+    init(values):
+        set this.values = values
+
+class QuantamaniaVMMatrix:
+    init(rows):
+        set this.rows = rows
+
+class QuantamaniaVM:
+    init(instructions):
+        set this.code = instructions
+        set this.stack = []
+        set this.memory = {}
+        set this.errors = []
+        set this.frames = []
+        set this.return_addresses = []
+        set this.handlers = []
+
+    method pop_value():
+        if len(this.stack) == 0:
+            this.errors.append("Stack underflow")
+            return 0
+        return this.stack.pop()
+
+    method is_vm_buffer(value):
+        return isinstance(value, QuantamaniaVMBuffer)
+
+    method is_integral_index(value):
+        if isinstance(value, bool):
+            return false
+        if not isinstance(value, int) and not isinstance(value, float):
+            return false
+        return int(value) == value
+
+    method buffer_index(value, index_value):
+        if this.is_integral_index(index_value) == false:
+            this.errors.append("Runtime error: buffer index must be an integer")
+            return -1
+        set index_value = int(index_value)
+        if index_value < 0:
+            set index_value = len(value.values) + index_value
+        if index_value < 0 or index_value >= len(value.values):
+            this.errors.append("Runtime error: buffer index out of range")
+            return -1
+        return index_value
+
+    method checked_byte(value):
+        if this.is_integral_index(value) == false:
+            this.errors.append("Runtime error: buffer value must be an integer byte")
+            return -1
+        set value = int(value)
+        if value < 0 or value > 255:
+            this.errors.append("Runtime error: buffer byte out of range")
+            return -1
+        return value
+
+    method is_vm_vector(value):
+        return isinstance(value, QuantamaniaVMVector)
+
+    method is_vm_matrix(value):
+        return isinstance(value, QuantamaniaVMMatrix)
+
+    method is_vm_number(value):
+        if isinstance(value, bool):
+            return false
+        return isinstance(value, int) or isinstance(value, float)
+
+    method to_vm_real(value):
+        if this.is_vm_number(value) == false:
+            this.errors.append("Runtime error: numeric value expected")
+            return 0.0
+        return float(value)
+
+    method vector_index(vector_value, index_value):
+        if this.is_integral_index(index_value) == false:
+            this.errors.append("Runtime error: vector index must be an integer")
+            return -1
+        set index_value = int(index_value)
+        if index_value < 0:
+            set index_value = len(vector_value.values) + index_value
+        if index_value < 0 or index_value >= len(vector_value.values):
+            this.errors.append("Runtime error: vector index out of range")
+            return -1
+        return index_value
+
+    method matrix_row_index(matrix_value, index_value):
+        if this.is_integral_index(index_value) == false:
+            this.errors.append("Runtime error: matrix index must be an integer")
+            return -1
+        set index_value = int(index_value)
+        if index_value < 0:
+            set index_value = len(matrix_value.rows) + index_value
+        if index_value < 0 or index_value >= len(matrix_value.rows):
+            this.errors.append("Runtime error: matrix index out of range")
+            return -1
+        return index_value
+
+    method checked_vector_values(array_value):
+        if not isinstance(array_value, list):
+            this.errors.append("Runtime error: vector literal requires an array")
+            return 0
+        set values = []
+        for item in array_value:
+            if this.is_vm_number(item) == false:
+                this.errors.append("Runtime error: vector elements must be numeric")
+                return 0
+            values.append(float(item))
+        return values
+
+    method checked_matrix_rows(array_value):
+        if not isinstance(array_value, list):
+            this.errors.append("Runtime error: matrix literal requires an array")
+            return 0
+        set rows = []
+        set expected = -1
+        for row in array_value:
+            if not isinstance(row, list):
+                this.errors.append("Runtime error: matrix rows must be arrays")
+                return 0
+            if expected == -1:
+                expected = len(row)
+            else:
+                if len(row) != expected:
+                    this.errors.append("Runtime error: matrix must be rectangular")
+                    return 0
+            set checked_row = []
+            for item in row:
+                if this.is_vm_number(item) == false:
+                    this.errors.append("Runtime error: matrix elements must be numeric")
+                    return 0
+                checked_row.append(float(item))
+            rows.append(checked_row)
+        return rows
+
+    method vm_vectors_equal(left, right):
+        if len(left.values) != len(right.values):
+            return false
+        set i = 0
+        while i < len(left.values):
+            if left.values[i] != right.values[i]:
+                return false
+            set i = i + 1
+        return true
+
+    method vm_matrices_equal(left, right):
+        if len(left.rows) != len(right.rows):
+            return false
+        set r = 0
+        while r < len(left.rows):
+            if len(left.rows[r]) != len(right.rows[r]):
+                return false
+            set c = 0
+            while c < len(left.rows[r]):
+                if left.rows[r][c] != right.rows[r][c]:
+                    return false
+                set c = c + 1
+            set r = r + 1
+        return true
+
+    method vm_vector_add(left, right):
+        if len(left.values) != len(right.values):
+            this.errors.append("Runtime error: vector size mismatch")
+            return 0
+        set out = []
+        set i = 0
+        while i < len(left.values):
+            out.append(left.values[i] + right.values[i])
+            set i = i + 1
+        return QuantamaniaVMVector(out)
+
+    method vm_vector_sub(left, right):
+        if len(left.values) != len(right.values):
+            this.errors.append("Runtime error: vector size mismatch")
+            return 0
+        set out = []
+        set i = 0
+        while i < len(left.values):
+            out.append(left.values[i] - right.values[i])
+            set i = i + 1
+        return QuantamaniaVMVector(out)
+
+    method vm_vector_dot(left, right):
+        if len(left.values) != len(right.values):
+            this.errors.append("Runtime error: vector size mismatch")
+            return 0
+        set total = 0.0
+        set i = 0
+        while i < len(left.values):
+            total = total + (left.values[i] * right.values[i])
+            set i = i + 1
+        return total
+
+    method vm_vector_scale(vector_value, scalar_value):
+        set out = []
+        set i = 0
+        while i < len(vector_value.values):
+            out.append(vector_value.values[i] * float(scalar_value))
+            set i = i + 1
+        return QuantamaniaVMVector(out)
+
+    method vm_matrix_add(left, right):
+        if len(left.rows) != len(right.rows) or len(left.rows[0]) != len(right.rows[0]):
+            this.errors.append("Runtime error: matrix size mismatch")
+            return 0
+        set out = []
+        set r = 0
+        while r < len(left.rows):
+            set row = []
+            set c = 0
+            while c < len(left.rows[r]):
+                row.append(left.rows[r][c] + right.rows[r][c])
+                set c = c + 1
+            out.append(row)
+            set r = r + 1
+        return QuantamaniaVMMatrix(out)
+
+    method vm_matrix_sub(left, right):
+        if len(left.rows) != len(right.rows) or len(left.rows[0]) != len(right.rows[0]):
+            this.errors.append("Runtime error: matrix size mismatch")
+            return 0
+        set out = []
+        set r = 0
+        while r < len(left.rows):
+            set row = []
+            set c = 0
+            while c < len(left.rows[r]):
+                row.append(left.rows[r][c] - right.rows[r][c])
+                set c = c + 1
+            out.append(row)
+            set r = r + 1
+        return QuantamaniaVMMatrix(out)
+
+    method vm_matrix_mul(left, right):
+        if len(left.rows[0]) != len(right.rows):
+            this.errors.append("Runtime error: matrix size mismatch")
+            return 0
+        set out = []
+        set r = 0
+        while r < len(left.rows):
+            set row = []
+            set c = 0
+            while c < len(right.rows[0]):
+                set total = 0.0
+                set k = 0
+                while k < len(right.rows):
+                    total = total + (left.rows[r][k] * right.rows[k][c])
+                    set k = k + 1
+                row.append(total)
+                set c = c + 1
+            out.append(row)
+            set r = r + 1
+        return QuantamaniaVMMatrix(out)
+
+    method vm_matrix_vector_mul(matrix_value, vector_value):
+        if len(matrix_value.rows[0]) != len(vector_value.values):
+            this.errors.append("Runtime error: matrix/vector size mismatch")
+            return 0
+        set out = []
+        set r = 0
+        while r < len(matrix_value.rows):
+            set total = 0.0
+            set c = 0
+            while c < len(vector_value.values):
+                total = total + (matrix_value.rows[r][c] * vector_value.values[c])
+                set c = c + 1
+            out.append(total)
+            set r = r + 1
+        return QuantamaniaVMVector(out)
+
+    method format_vm_value(value):
+        if this.is_vm_vector(value):
+            set parts = []
+            for item in value.values:
+                parts.append(this.format_vm_value(item))
+            return "[" + ", ".join(parts) + "]"
+        if this.is_vm_matrix(value):
+            set parts = []
+            for row in value.rows:
+                set row_parts = []
+                for item in row:
+                    row_parts.append(this.format_vm_value(item))
+                parts.append("[" + ", ".join(row_parts) + "]")
+            return "[" + ", ".join(parts) + "]"
+        if isinstance(value, bool):
+            if value:
+                return "true"
+            return "false"
+        if isinstance(value, float):
+            if value == int(value):
+                # keep .0? native C++ ostream prints 1 for 1.0; be close to existing behavior
+                if value >= 0:
+                    return str(int(value))
+                return str(int(value))
+            return str(value)
+        return str(value)
+
+    method execute():
+        # Reject malformed instruction streams before mutating VM state.
+        set verifier = QuantamaniaBytecodeVerifier()
+        if verifier.verify(this.code) == false:
+            for error in verifier.errors:
+                this.errors.append(error)
+            return 1
+        set ip = 0
+        while ip < len(this.code):
+            set instruction = this.code[ip]
+            set op = instruction[0]
+            set arg = instruction[1]
+            set handled = false
+            if op == "LOAD_CONST":
+                this.stack.append(arg)
+                set handled = true
+            if op == "LOAD_NAME":
+                if len(this.frames) > 0 and arg in this.frames[len(this.frames) - 1]:
+                    this.stack.append(this.frames[len(this.frames) - 1][arg])
+                else:
+                    if arg in this.memory:
+                        this.stack.append(this.memory[arg])
+                    else:
+                        this.errors.append("Undefined runtime variable: " + arg)
+                        return 1
+                set handled = true
+            if op == "STORE":
+                set stored_value = this.pop_value()
+                if len(this.frames) > 0:
+                    this.frames[len(this.frames) - 1][arg] = stored_value
+                else:
+                    this.memory[arg] = stored_value
+                set handled = true
+            if op == "BUILD_ARRAY":
+                set reversed_values = []
+                set i = 0
+                while i < arg:
+                    reversed_values.append(this.pop_value())
+                    set i = i + 1
+                set array_value = []
+                while len(reversed_values) > 0:
+                    array_value.append(reversed_values.pop())
+                this.stack.append(array_value)
+                set handled = true
+            if op == "BUILD_BUFFER":
+                set reversed_values = []
+                set i = 0
+                while i < arg:
+                    reversed_values.append(this.pop_value())
+                    set i = i + 1
+                set buffer_values = []
+                while len(reversed_values) > 0:
+                    set byte_value = this.checked_byte(reversed_values.pop())
+                    if byte_value < 0:
+                        return 1
+                    buffer_values.append(byte_value)
+                this.stack.append(QuantamaniaVMBuffer(buffer_values))
+                set handled = true
+            if op == "BUILD_VECTOR":
+                set reversed_values = []
+                set i = 0
+                while i < arg:
+                    reversed_values.append(this.pop_value())
+                    set i = i + 1
+                set vector_values = []
+                while len(reversed_values) > 0:
+                    set item = reversed_values.pop()
+                    if this.is_vm_number(item) == false:
+                        this.errors.append("Runtime error: vector elements must be numeric")
+                        return 1
+                    vector_values.append(float(item))
+                this.stack.append(QuantamaniaVMVector(vector_values))
+                set handled = true
+            if op == "BUILD_MATRIX":
+                set reversed_rows = []
+                set i = 0
+                while i < arg:
+                    reversed_rows.append(this.pop_value())
+                    set i = i + 1
+                set matrix_rows = []
+                set expected_len = -1
+                while len(reversed_rows) > 0:
+                    set row_value = reversed_rows.pop()
+                    set row_items = []
+                    if this.is_vm_vector(row_value):
+                        row_items = row_value.values
+                    else:
+                        if isinstance(row_value, list):
+                            row_items = row_value
+                        else:
+                            this.errors.append("Runtime error: matrix rows must be vectors or arrays")
+                            return 1
+                    if expected_len == -1:
+                        expected_len = len(row_items)
+                    else:
+                        if len(row_items) != expected_len:
+                            this.errors.append("Runtime error: matrix must be rectangular")
+                            return 1
+                    set checked_row = []
+                    for item in row_items:
+                        if this.is_vm_number(item) == false:
+                            this.errors.append("Runtime error: matrix elements must be numeric")
+                            return 1
+                        checked_row.append(float(item))
+                    matrix_rows.append(checked_row)
+                this.stack.append(QuantamaniaVMMatrix(matrix_rows))
+                set handled = true
+            if op == "VEC_FROM_ARRAY":
+                set array_value = this.pop_value()
+                if this.is_vm_vector(array_value):
+                    this.stack.append(QuantamaniaVMVector(array_value.values[:]))
+                    set handled = true
+                else:
+                    if not isinstance(array_value, list):
+                        this.errors.append("Runtime error: vector() expects an array value")
+                        return 1
+                    set vector_values = []
+                    for item in array_value:
+                        if this.is_vm_number(item) == false:
+                            this.errors.append("Runtime error: vector elements must be numeric")
+                            return 1
+                        vector_values.append(float(item))
+                    this.stack.append(QuantamaniaVMVector(vector_values))
+                    set handled = true
+            if op == "MAT_FROM_ARRAY":
+                set array_value = this.pop_value()
+                if this.is_vm_matrix(array_value):
+                    set copied_rows = []
+                    for row in array_value.rows:
+                        copied_rows.append(row[:])
+                    this.stack.append(QuantamaniaVMMatrix(copied_rows))
+                    set handled = true
+                else:
+                    if not isinstance(array_value, list):
+                        this.errors.append("Runtime error: matrix() expects an array value")
+                        return 1
+                    set matrix_rows = []
+                    set expected_len = -1
+                    for row in array_value:
+                        set row_items = []
+                        if this.is_vm_vector(row):
+                            row_items = row.values
+                        else:
+                            if isinstance(row, list):
+                                row_items = row
+                            else:
+                                this.errors.append("Runtime error: matrix rows must be vectors or arrays")
+                                return 1
+                        if expected_len == -1:
+                            expected_len = len(row_items)
+                        else:
+                            if len(row_items) != expected_len:
+                                this.errors.append("Runtime error: matrix must be rectangular")
+                                return 1
+                        set checked_row = []
+                        for item in row_items:
+                            if this.is_vm_number(item) == false:
+                                this.errors.append("Runtime error: matrix elements must be numeric")
+                                return 1
+                            checked_row.append(float(item))
+                        matrix_rows.append(checked_row)
+                    this.stack.append(QuantamaniaVMMatrix(matrix_rows))
+                    set handled = true
+            if op == "BUFFER_APPEND":
+                set append_value = this.pop_value()
+                set buffer_value = this.pop_value()
+                if this.is_vm_buffer(buffer_value) == false:
+                    this.errors.append("Runtime error: buffer_append requires a buffer value")
+                    return 1
+                set byte_value = this.checked_byte(append_value)
+                if byte_value < 0:
+                    return 1
+                buffer_value.values.append(byte_value)
+                this.stack.append(buffer_value)
+                set handled = true
+            if op == "BUFFER_SLICE":
+                set end_value = this.pop_value()
+                set start_value = this.pop_value()
+                set buffer_value = this.pop_value()
+                if this.is_vm_buffer(buffer_value) == false:
+                    this.errors.append("Runtime error: buffer_slice requires a buffer value")
+                    return 1
+                if this.is_integral_index(start_value) == false or this.is_integral_index(end_value) == false:
+                    this.errors.append("Runtime error: buffer_slice requires integer bounds")
+                    return 1
+                set start_index = int(start_value)
+                set end_index = int(end_value)
+                if start_index < 0 or end_index < start_index or end_index > len(buffer_value.values):
+                    this.errors.append("Runtime error: buffer_slice bounds out of range")
+                    return 1
+                set sliced = []
+                set i = start_index
+                while i < end_index:
+                    sliced.append(buffer_value.values[i])
+                    set i = i + 1
+                this.stack.append(QuantamaniaVMBuffer(sliced))
+                set handled = true
+            if op == "BUFFER_XOR":
+                set right_value = this.pop_value()
+                set left_value = this.pop_value()
+                if this.is_vm_buffer(left_value) == false or this.is_vm_buffer(right_value) == false:
+                    this.errors.append("Runtime error: buffer_xor requires buffer values")
+                    return 1
+                if len(left_value.values) != len(right_value.values):
+                    this.errors.append("Runtime error: buffer_xor requires buffers of equal length")
+                    return 1
+                set xored = []
+                set i = 0
+                while i < len(left_value.values):
+                    # XOR bytes without bitwise operator support in translated runtime.
+                    set a = left_value.values[i]
+                    set b = right_value.values[i]
+                    set bit = 128
+                    set result = 0
+                    while bit >= 1:
+                        set abit = 0
+                        set bbit = 0
+                        if a >= bit:
+                            set abit = 1
+                            set a = a - bit
+                        if b >= bit:
+                            set bbit = 1
+                            set b = b - bit
+                        if abit != bbit:
+                            set result = result + bit
+                        if bit == 1:
+                            set bit = 0
+                        else:
+                            set bit = int(bit / 2)
+                    xored.append(result)
+                    set i = i + 1
+                this.stack.append(QuantamaniaVMBuffer(xored))
+                set handled = true
+            if op == "BUFFER_EQUAL":
+                set right_value = this.pop_value()
+                set left_value = this.pop_value()
+                if this.is_vm_buffer(left_value) == false or this.is_vm_buffer(right_value) == false:
+                    this.errors.append("Runtime error: buffer_equal requires buffer values")
+                    return 1
+                set equal = true
+                if len(left_value.values) != len(right_value.values):
+                    set equal = false
+                else:
+                    set i = 0
+                    while i < len(left_value.values):
+                        if left_value.values[i] != right_value.values[i]:
+                            set equal = false
+                        set i = i + 1
+                this.stack.append(equal)
+                set handled = true
+            if op == "ARRAY_GET":
+                set index_value = this.pop_value()
+                set array_value = this.pop_value()
+                if this.is_vm_buffer(array_value):
+                    set resolved_index = this.buffer_index(array_value, index_value)
+                    if resolved_index < 0:
+                        return 1
+                    this.stack.append(array_value.values[resolved_index])
+                    set handled = true
+                else:
+                    if this.is_vm_vector(array_value):
+                        set resolved_index = this.vector_index(array_value, index_value)
+                        if resolved_index < 0:
+                            return 1
+                        this.stack.append(array_value.values[resolved_index])
+                        set handled = true
+                    else:
+                        if this.is_vm_matrix(array_value):
+                            set resolved_index = this.matrix_row_index(array_value, index_value)
+                            if resolved_index < 0:
+                                return 1
+                            this.stack.append(QuantamaniaVMVector(array_value.rows[resolved_index]))
+                            set handled = true
+                        else:
+                            if not isinstance(array_value, list) and not isinstance(array_value, str):
+                                this.errors.append("Runtime error: indexing requires an array, buffer or text value")
+                                return 1
+                            if not isinstance(index_value, int) and not isinstance(index_value, float):
+                                this.errors.append("Runtime error: array index must be numeric")
+                                return 1
+                            if isinstance(index_value, bool) or int(index_value) != index_value:
+                                this.errors.append("Runtime error: array index must be an integer")
+                                return 1
+                            set index_value = int(index_value)
+                            if index_value < 0:
+                                set index_value = len(array_value) + index_value
+                            if index_value < 0 or index_value >= len(array_value):
+                                this.errors.append("Runtime error: array index out of range")
+                                return 1
+                            this.stack.append(array_value[index_value])
+                            set handled = true
+            if op == "ARRAY_SET":
+                set assigned_value = this.pop_value()
+                set index_value = this.pop_value()
+                set array_value = this.pop_value()
+                if this.is_vm_buffer(array_value):
+                    set resolved_index = this.buffer_index(array_value, index_value)
+                    set byte_value = this.checked_byte(assigned_value)
+                    if resolved_index < 0 or byte_value < 0:
+                        return 1
+                    array_value.values[resolved_index] = byte_value
+                    set handled = true
+                else:
+                    if this.is_vm_vector(array_value):
+                        set resolved_index = this.vector_index(array_value, index_value)
+                        if resolved_index < 0:
+                            return 1
+                        if this.is_vm_number(assigned_value) == false:
+                            this.errors.append("Runtime error: vector elements must be numeric")
+                            return 1
+                        array_value.values[resolved_index] = float(assigned_value)
+                        set handled = true
+                    else:
+                        if this.is_vm_matrix(array_value):
+                            set resolved_index = this.matrix_row_index(array_value, index_value)
+                            if resolved_index < 0:
+                                return 1
+                            set row_items = []
+                            if this.is_vm_vector(assigned_value):
+                                row_items = assigned_value.values
+                            else:
+                                if isinstance(assigned_value, list):
+                                    row_items = assigned_value
+                                else:
+                                    this.errors.append("Runtime error: matrix row assignment requires a vector or array")
+                                    return 1
+                            if len(row_items) != len(array_value.rows[resolved_index]):
+                                this.errors.append("Runtime error: matrix row size mismatch")
+                                return 1
+                            set checked_row = []
+                            for item in row_items:
+                                if this.is_vm_number(item) == false:
+                                    this.errors.append("Runtime error: matrix elements must be numeric")
+                                    return 1
+                                checked_row.append(float(item))
+                            array_value.rows[resolved_index] = checked_row
+                            set handled = true
+                        else:
+                            if not isinstance(array_value, list):
+                                this.errors.append("Runtime error: indexed assignment requires an array, buffer, vector or matrix value")
+                                return 1
+                            if not isinstance(index_value, int) and not isinstance(index_value, float):
+                                this.errors.append("Runtime error: array assignment index must be numeric")
+                                return 1
+                            if isinstance(index_value, bool) or int(index_value) != index_value:
+                                this.errors.append("Runtime error: array assignment index must be an integer")
+                                return 1
+                            set index_value = int(index_value)
+                            if index_value < 0:
+                                set index_value = len(array_value) + index_value
+                            if index_value < 0 or index_value >= len(array_value):
+                                this.errors.append("Runtime error: array assignment index out of range")
+                                return 1
+                            array_value[index_value] = assigned_value
+                            set handled = true
+            if op == "ARRAY_LEN":
+                set array_value = this.pop_value()
+                if this.is_vm_buffer(array_value):
+                    this.stack.append(len(array_value.values))
+                    set handled = true
+                else:
+                    if this.is_vm_vector(array_value):
+                        this.stack.append(len(array_value.values))
+                        set handled = true
+                    else:
+                        if this.is_vm_matrix(array_value):
+                            this.stack.append(len(array_value.rows))
+                            set handled = true
+                        else:
+                            if not isinstance(array_value, list) and not isinstance(array_value, str):
+                                this.errors.append("Runtime error: len() requires an array, buffer or text value")
+                                return 1
+                            this.stack.append(len(array_value))
+                            set handled = true
+            if op == "ITER_INIT":
+                set iterable = this.pop_value()
+                if this.is_vm_buffer(iterable):
+                    set iterator_state = [iterable.values, 0]
+                else:
+                    if this.is_vm_vector(iterable):
+                        set iterator_state = [iterable.values, 0]
+                    else:
+                        if this.is_vm_matrix(iterable):
+                            set row_wrappers = []
+                            for row in iterable.rows:
+                                row_wrappers.append(QuantamaniaVMVector(row))
+                            set iterator_state = [row_wrappers, 0]
+                        else:
+                            if not isinstance(iterable, list) and not isinstance(iterable, str):
+                                this.errors.append("Runtime error: for-loop value must be an array, buffer or text")
+                                return 1
+                            set iterator_state = [iterable, 0]
+                if len(this.frames) > 0:
+                    this.frames[len(this.frames) - 1][arg] = iterator_state
+                else:
+                    this.memory[arg] = iterator_state
+                set handled = true
+            if op == "ITER_NEXT":
+                set iterator_name = arg[0]
+                if len(this.frames) > 0 and iterator_name in this.frames[len(this.frames) - 1]:
+                    set iterator_state = this.frames[len(this.frames) - 1][iterator_name]
+                else:
+                    if iterator_name in this.memory:
+                        set iterator_state = this.memory[iterator_name]
+                    else:
+                        this.errors.append("Runtime error: missing iterator state")
+                        return 1
+                if iterator_state[1] < len(iterator_state[0]):
+                    set next_value = iterator_state[0][iterator_state[1]]
+                    iterator_state[1] = iterator_state[1] + 1
+                    this.stack.append(next_value)
+                else:
+                    if len(this.frames) > 0 and iterator_name in this.frames[len(this.frames) - 1]:
+                        this.frames[len(this.frames) - 1].pop(iterator_name)
+                    else:
+                        if iterator_name in this.memory:
+                            this.memory.pop(iterator_name)
+                    set ip = arg[1]
+                    continue
+                set handled = true
+            if op == "REPEAT_INIT":
+                set repeat_count = this.pop_value()
+                if not isinstance(repeat_count, int) and not isinstance(repeat_count, float):
+                    this.errors.append("Runtime error: repeat count must be numeric")
+                    return 1
+                if isinstance(repeat_count, bool):
+                    this.errors.append("Runtime error: repeat count must be numeric")
+                    return 1
+                if repeat_count < 0:
+                    set repeat_count = 0
+                if int(repeat_count) != repeat_count:
+                    this.errors.append("Runtime error: repeat count must be an integer")
+                    return 1
+                if len(this.frames) > 0:
+                    this.frames[len(this.frames) - 1][arg] = int(repeat_count)
+                else:
+                    this.memory[arg] = int(repeat_count)
+                set handled = true
+            if op == "REPEAT_NEXT":
+                set counter_name = arg[0]
+                if len(this.frames) > 0 and counter_name in this.frames[len(this.frames) - 1]:
+                    set repeat_count = this.frames[len(this.frames) - 1][counter_name]
+                else:
+                    if counter_name in this.memory:
+                        set repeat_count = this.memory[counter_name]
+                    else:
+                        this.errors.append("Runtime error: missing repeat counter")
+                        return 1
+                if repeat_count > 0:
+                    set repeat_count = repeat_count - 1
+                    if len(this.frames) > 0:
+                        this.frames[len(this.frames) - 1][counter_name] = repeat_count
+                    else:
+                        this.memory[counter_name] = repeat_count
+                else:
+                    if len(this.frames) > 0 and counter_name in this.frames[len(this.frames) - 1]:
+                        this.frames[len(this.frames) - 1].pop(counter_name)
+                    else:
+                        if counter_name in this.memory:
+                            this.memory.pop(counter_name)
+                    set ip = arg[1]
+                    continue
+                set handled = true
+            if op == "XOR_BOOL":
+                set right = this.pop_value()
+                set left = this.pop_value()
+                this.stack.append(left != right)
+                set handled = true
+            if op == "BIT_AND" or op == "BIT_OR" or op == "BIT_XOR" or op == "SHIFT_LEFT" or op == "SHIFT_RIGHT":
+                set right = this.pop_value()
+                set left = this.pop_value()
+                if isinstance(left, int) == false or isinstance(left, bool) or isinstance(right, int) == false or isinstance(right, bool):
+                    this.errors.append("Runtime error: bitwise operators require integer operands")
+                    return 1
+                if (op == "SHIFT_LEFT" or op == "SHIFT_RIGHT") and right < 0:
+                    this.errors.append("Runtime error: negative shift count")
+                    return 1
+                if op == "BIT_AND":
+                    this.stack.append(left & right)
+                else:
+                    if op == "BIT_OR":
+                        this.stack.append(left | right)
+                    else:
+                        if op == "BIT_XOR":
+                            this.stack.append(left ^ right)
+                        else:
+                            if op == "SHIFT_LEFT":
+                                this.stack.append(left << right)
+                            else:
+                                this.stack.append(left >> right)
+                set handled = true
+            if op == "CONTAINS":
+                set container = this.pop_value()
+                set needle = this.pop_value()
+                set found = false
+                if this.is_vm_vector(container):
+                    for item in container.values:
+                        if item == needle:
+                            set found = true
+                else:
+                    if this.is_vm_matrix(container):
+                        for row in container.rows:
+                            if row == needle:
+                                set found = true
+                    else:
+                        if isinstance(container, str) and isinstance(needle, str):
+                            set found = needle in container
+                        else:
+                            if isinstance(container, list):
+                                for item in container:
+                                    if item == needle:
+                                        set found = true
+                            else:
+                                this.errors.append("Runtime error: invalid 'in' operand")
+                                return 1
+                this.stack.append(found)
+                set handled = true
+            if op == "AND" or op == "OR":
+                set right = this.pop_value()
+                set left = this.pop_value()
+                if op == "AND":
+                    this.stack.append(left and right)
+                else:
+                    this.stack.append(left or right)
+                set handled = true
+            if op == "ADD" or op == "SUB" or op == "MUL" or op == "DIV" or op == "MOD" or op == "POW" or op == "EQ" or op == "NE" or op == "LT" or op == "GT" or op == "LE" or op == "GE":
+                set right = this.pop_value()
+                set left = this.pop_value()
+                set left_is_vector = this.is_vm_vector(left)
+                set right_is_vector = this.is_vm_vector(right)
+                set left_is_matrix = this.is_vm_matrix(left)
+                set right_is_matrix = this.is_vm_matrix(right)
+                if left_is_vector or right_is_vector or left_is_matrix or right_is_matrix:
+                    if op == "EQ":
+                        if left_is_vector and right_is_vector:
+                            this.stack.append(this.vm_vectors_equal(left, right))
+                        else:
+                            if left_is_matrix and right_is_matrix:
+                                this.stack.append(this.vm_matrices_equal(left, right))
+                            else:
+                                this.stack.append(false)
+                    else:
+                        if op == "NE":
+                            if left_is_vector and right_is_vector:
+                                this.stack.append(not this.vm_vectors_equal(left, right))
+                            else:
+                                if left_is_matrix and right_is_matrix:
+                                    this.stack.append(not this.vm_matrices_equal(left, right))
+                                else:
+                                    this.stack.append(true)
+                        else:
+                            if op == "ADD":
+                                if left_is_vector and right_is_vector:
+                                    set result = this.vm_vector_add(left, right)
+                                    if len(this.errors) > 0:
+                                        return 1
+                                    this.stack.append(result)
+                                else:
+                                    if left_is_matrix and right_is_matrix:
+                                        set result = this.vm_matrix_add(left, right)
+                                        if len(this.errors) > 0:
+                                            return 1
+                                        this.stack.append(result)
+                                    else:
+                                        this.errors.append("Runtime error: unsupported numeric container addition")
+                                        return 1
+                            else:
+                                if op == "SUB":
+                                    if left_is_vector and right_is_vector:
+                                        set result = this.vm_vector_sub(left, right)
+                                        if len(this.errors) > 0:
+                                            return 1
+                                        this.stack.append(result)
+                                    else:
+                                        if left_is_matrix and right_is_matrix:
+                                            set result = this.vm_matrix_sub(left, right)
+                                            if len(this.errors) > 0:
+                                                return 1
+                                            this.stack.append(result)
+                                        else:
+                                            this.errors.append("Runtime error: unsupported numeric container subtraction")
+                                            return 1
+                                else:
+                                    if op == "MUL":
+                                        if left_is_vector and right_is_vector:
+                                            set result = this.vm_vector_dot(left, right)
+                                            if len(this.errors) > 0:
+                                                return 1
+                                            this.stack.append(result)
+                                        else:
+                                            if left_is_vector and this.is_vm_number(right):
+                                                this.stack.append(this.vm_vector_scale(left, right))
+                                            else:
+                                                if this.is_vm_number(left) and right_is_vector:
+                                                    this.stack.append(this.vm_vector_scale(right, left))
+                                                else:
+                                                    if left_is_matrix and right_is_matrix:
+                                                        set result = this.vm_matrix_mul(left, right)
+                                                        if len(this.errors) > 0:
+                                                            return 1
+                                                        this.stack.append(result)
+                                                    else:
+                                                        if left_is_matrix and right_is_vector:
+                                                            set result = this.vm_matrix_vector_mul(left, right)
+                                                            if len(this.errors) > 0:
+                                                                return 1
+                                                            this.stack.append(result)
+                                                        else:
+                                                            this.errors.append("Runtime error: unsupported numeric container multiplication")
+                                                            return 1
+                                    else:
+                                        if op == "DIV":
+                                            if left_is_vector and this.is_vm_number(right):
+                                                if float(right) == 0.0:
+                                                    this.errors.append("Runtime error: division by zero")
+                                                    return 1
+                                                this.stack.append(this.vm_vector_scale(left, 1.0 / float(right)))
+                                            else:
+                                                this.errors.append("Runtime error: unsupported numeric container division")
+                                                return 1
+                                        else:
+                                            this.errors.append("Runtime error: unsupported numeric container operation")
+                                            return 1
+                else:
+                    if op == "ADD":
+                        this.stack.append(left + right)
+                    else:
+                        if op == "SUB":
+                            this.stack.append(left - right)
+                        else:
+                            if op == "MUL":
+                                this.stack.append(left * right)
+                            else:
+                                if op == "DIV":
+                                    if right == 0:
+                                        this.errors.append("Runtime error: division by zero")
+                                        return 1
+                                    this.stack.append(left / right)
+                                else:
+                                    if op == "MOD":
+                                        this.stack.append(left % right)
+                                    else:
+                                        if op == "POW":
+                                            this.stack.append(left ** right)
+                                        else:
+                                            if op == "EQ":
+                                                this.stack.append(left == right)
+                                            else:
+                                                if op == "NE":
+                                                    this.stack.append(left != right)
+                                                else:
+                                                    if op == "LT":
+                                                        this.stack.append(left < right)
+                                                    else:
+                                                        if op == "GT":
+                                                            this.stack.append(left > right)
+                                                        else:
+                                                            if op == "LE":
+                                                                this.stack.append(left <= right)
+                                                            else:
+                                                                this.stack.append(left >= right)
+                set handled = true
+            if op == "NEGATE":
+                this.stack.append(-this.pop_value())
+                set handled = true
+            if op == "BIT_NOT":
+                set operand = this.pop_value()
+                if isinstance(operand, int) == false or isinstance(operand, bool):
+                    this.errors.append("Runtime error: bitwise operators require integer operands")
+                    return 1
+                this.stack.append(~operand)
+                set handled = true
+            if op == "NOT":
+                this.stack.append(not this.pop_value())
+                set handled = true
+            if op == "SETUP_TRY":
+                this.handlers.append([arg, len(this.stack), len(this.frames), len(this.return_addresses)])
+                set handled = true
+            if op == "POP_TRY":
+                if len(this.handlers) > 0:
+                    this.handlers.pop()
+                set handled = true
+            if op == "THROW":
+                set message = this.pop_value()
+                if len(this.errors) > 0:
+                    return 1
+                if len(this.handlers) == 0:
+                    this.errors.append("Unhandled exception: " + str(message))
+                    return 1
+                set handler = this.handlers.pop()
+                while len(this.stack) > handler[1]:
+                    this.stack.pop()
+                while len(this.frames) > handler[2]:
+                    this.frames.pop()
+                while len(this.return_addresses) > handler[3]:
+                    this.return_addresses.pop()
+                this.stack.append(message)
+                set ip = handler[0]
+                continue
+            if op == "JUMP":
+                set ip = arg
+                continue
+            if op == "JUMP_IF_FALSE":
+                set condition = this.pop_value()
+                if not condition:
+                    set ip = arg
+                    continue
+                set handled = true
+            if op == "CALL":
+                set target = arg[0]
+                set parameters = arg[1]
+                set local_values = {}
+                set i = len(parameters) - 1
+                while i >= 0:
+                    local_values[parameters[i]] = this.pop_value()
+                    set i = i - 1
+                this.return_addresses.append(ip + 1)
+                this.frames.append(local_values)
+                set ip = target
+                continue
+            if op == "RETURN":
+                set return_value = this.pop_value()
+                if len(this.return_addresses) == 0:
+                    this.errors.append("RETURN executed outside a function")
+                    return 1
+                this.frames.pop()
+                set ip = this.return_addresses.pop()
+                this.stack.append(return_value)
+                continue
+            if op == "POP":
+                this.pop_value()
+                set handled = true
+            if op == "PRINT":
+                set print_value = this.pop_value()
+                if this.is_vm_vector(print_value) or this.is_vm_matrix(print_value):
+                    do print this.format_vm_value(print_value)
+                else:
+                    do print print_value
+                set handled = true
+            if op == "HALT":
+                return 0
+            if handled == false:
+                this.errors.append("Unknown opcode: " + op)
+                return 1
+            if len(this.errors) > 0:
+                return 1
+            set ip = ip + 1
+        return 0

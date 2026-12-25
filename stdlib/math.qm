@@ -1,0 +1,216 @@
+# Quantamania standard math library (v0.30)
+namespace math:
+    function abs(x: real) -> real:
+        if x < 0.0:
+            return -x
+        else:
+            return x
+
+    function square(x: real) -> real:
+        return x * x
+
+    function clamp(x: real, lo: real, hi: real) -> real:
+        if x < lo:
+            return lo
+        else:
+            if x > hi:
+                return hi
+            else:
+                return x
+
+    function lerp(a: real, b: real, t: real) -> real:
+        return a + (b - a) * t
+
+    function dot(a: vector, b: vector) -> real:
+        return a * b
+
+    function norm(a: vector) -> real:
+        return (a * a) ^ 0.5
+
+    function vec_add(a: vector, b: vector) -> vector:
+        return a + b
+
+    function mat_mul(a: matrix, b: matrix) -> matrix:
+        return a * b
+
+    function mat_vec(a: matrix, v: vector) -> vector:
+        return a * v
+
+    function min(a: real, b: real) -> real:
+        if a < b:
+            return a
+        else:
+            return b
+
+    function max(a: real, b: real) -> real:
+        if a > b:
+            return a
+        else:
+            return b
+
+    function sign(x: real) -> real:
+        if x < 0.0:
+            return -1.0
+        else:
+            if x > 0.0:
+                return 1.0
+            else:
+                return 0.0
+
+    function saturate(x: real) -> real:
+        return math.clamp(x, 0.0, 1.0)
+
+    function inverse_lerp(a: real, b: real, value: real) -> real:
+        set denom = b - a
+        if denom == 0.0:
+            return 0.0
+        else:
+            return (value - a) / denom
+
+    function step_edge(edge: real, x: real) -> real:
+        if x < edge:
+            return 0.0
+        else:
+            return 1.0
+
+    function frac(x: real) -> real:
+        if x >= 0.0:
+            set whole = 0.0
+            set temp = x
+            while temp >= 1.0:
+                temp = temp - 1.0
+            return temp
+        else:
+            set temp = -x
+            while temp >= 1.0:
+                temp = temp - 1.0
+            return -temp
+
+    function deg_to_rad(deg: real) -> real:
+        return deg * 3.141592653589793 / 180.0
+
+    function rad_to_deg(rad: real) -> real:
+        return rad * 180.0 / 3.141592653589793
+
+    function approx_eq(a: real, b: real, eps: real) -> boolean:
+        set diff = a - b
+        if diff < 0.0:
+            diff = -diff
+        return diff <= eps
+
+    function cube(x: real) -> real:
+        return x * x * x
+
+    function reciprocal_safe(x: real) -> real:
+        if x == 0.0:
+            return 0.0
+        else:
+            return 1.0 / x
+
+    function midpoint(a: real, b: real) -> real:
+        return (a + b) / 2.0
+
+    function distance(a: real, b: real) -> real:
+        return math.abs(a - b)
+
+    function is_near_zero(x: real, eps: real) -> boolean:
+        return math.abs(x) <= eps
+
+    function lerp_clamped(a: real, b: real, t: real) -> real:
+        return math.lerp(a, b, math.clamp(t, 0.0, 1.0))
+
+    function clamp_magnitude(x: real, max_abs: real) -> real:
+        set limit = math.abs(max_abs)
+        return math.clamp(x, -limit, limit)
+
+    function square_diff(a: real, b: real) -> real:
+        set d = a - b
+        return d * d
+
+    function wrap01(x: real) -> real:
+        set wrapped = x
+        while wrapped >= 1.0:
+            wrapped = wrapped - 1.0
+        while wrapped < 0.0:
+            wrapped = wrapped + 1.0
+        return wrapped
+
+    function fma(a: real, b: real, c: real) -> real:
+        return a * b + c
+
+    function inv_lerp_clamped(a: real, b: real, value: real) -> real:
+        return math.saturate(math.inverse_lerp(a, b, value))
+
+    function deadzone(x: real, dz: real) -> real:
+        if math.abs(x) < dz:
+            return 0.0
+        else:
+            return x
+
+    function lerp_unclamped(a: real, b: real, t: real) -> real:
+        return a + (b - a) * t
+
+    function smoothstep01(t: real) -> real:
+        set x = math.saturate(t)
+        return x * x * (3.0 - 2.0 * x)
+
+    function step01(edge: real, x: real) -> real:
+        return math.step_edge(edge, x)
+
+    function hypot_sq(x: real, y: real) -> real:
+        return x * x + y * y
+
+    function copy_sign(magnitude: real, sign_source: real) -> real:
+        set mag = math.abs(magnitude)
+        if sign_source < 0.0:
+            return -mag
+        else:
+            return mag
+
+    function average2(a: real, b: real) -> real:
+        return (a + b) / 2.0
+
+    function clamp01(x: real) -> real:
+        return math.clamp(x, 0.0, 1.0)
+
+    function delta(a: real, b: real) -> real:
+        return b - a
+
+    function average3(a: real, b: real, c: real) -> real:
+        return (a + b + c) / 3.0
+
+    function fraction(part: real, whole: real) -> real:
+        if whole == 0.0:
+            return 0.0
+        else:
+            return part / whole
+
+    function sum3(a: real, b: real, c: real) -> real:
+        return a + b + c
+
+    function product3(a: real, b: real, c: real) -> real:
+        return a * b * c
+
+    function inverse01(x: real) -> real:
+        return 1.0 - x
+
+    function saturate01(x: real) -> real:
+        if x < 0.0:
+            return 0.0
+        else:
+            if x > 1.0:
+                return 1.0
+            else:
+                return x
+
+    function negate(x: real) -> real:
+        return -x
+
+    function clamp_real(x: real, lo: real, hi: real) -> real:
+        if x < lo:
+            return lo
+        else:
+            if x > hi:
+                return hi
+            else:
+                return x

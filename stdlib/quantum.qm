@@ -1,0 +1,118 @@
+# Quantamania standard quantum library (v0.32+v0.46)
+# Scope: single-amplitude and two-component real-state helpers on the numeric core.
+namespace quantum:
+    function amplitude(real_part: real, imag_part: real) -> complex:
+        return complex(real_part, imag_part)
+
+    function conj(z: complex) -> complex:
+        return complex(z.real, -z.imag)
+
+    function prob(z: complex) -> real:
+        set real_part = z.real
+        set imag_part = z.imag
+        return real_part * real_part + imag_part * imag_part
+
+    function apply_u(gate: matrix, state: vector) -> vector:
+        return gate * state
+
+    function p0(state: vector) -> real:
+        set basis = vector([1.0, 0.0])
+        return math.square(state * basis)
+
+    function p1(state: vector) -> real:
+        set basis = vector([0.0, 1.0])
+        return math.square(state * basis)
+
+    function ket0() -> vector:
+        return vector([1.0, 0.0])
+
+    function ket1() -> vector:
+        return vector([0.0, 1.0])
+
+    function identity2() -> matrix:
+        return matrix([[1.0, 0.0], [0.0, 1.0]])
+
+    function pauli_x() -> matrix:
+        return matrix([[0.0, 1.0], [1.0, 0.0]])
+
+    function pauli_z() -> matrix:
+        return matrix([[1.0, 0.0], [0.0, -1.0]])
+
+    function hadamard() -> matrix:
+        set scale = 1.0 / (2.0 ^ 0.5)
+        return matrix([[scale, scale], [scale, -scale]])
+
+    function normalize2(state: vector) -> vector:
+        set magnitude = math.norm(state)
+        if magnitude == 0.0:
+            return state
+        else:
+            return state * (1.0 / magnitude)
+
+    function bloch_z(state: vector) -> real:
+        return quantum.p0(state) - quantum.p1(state)
+
+    function fidelity2(left: vector, right: vector) -> real:
+        set overlap = math.abs(left * right)
+        return math.square(overlap)
+
+    function not_state(state: vector) -> vector:
+        return quantum.apply_u(quantum.pauli_x(), state)
+
+    function phase_flip(state: vector) -> vector:
+        return quantum.apply_u(quantum.pauli_z(), state)
+
+    function hadamard_state0() -> vector:
+        return quantum.apply_u(quantum.hadamard(), quantum.ket0())
+
+    function is_normalized2(state: vector) -> boolean:
+        set magnitude = math.norm(state)
+        set diff = magnitude - 1.0
+        if diff < 0.0:
+            diff = -diff
+        return diff < 0.000001
+
+    function prob_from_amplitudes(real_part: real, imag_part: real) -> real:
+        return real_part * real_part + imag_part * imag_part
+
+    function measurement_probability(count: number, total: number) -> real:
+        if total <= 0:
+            return 0.0
+        return (count * 1.0) / total
+
+    function bloch_vector(state: vector) -> vector:
+        set x = 2.0 * state[0] * state[1]
+        return vector([x, 0.0, quantum.bloch_z(state)])
+
+    function pauli_y() -> matrix:
+        return matrix([[0.0, -1.0], [1.0, 0.0]])
+
+    ffi cos_value(x: real) -> real external "std::cos"
+    ffi sin_value(x: real) -> real external "std::sin"
+
+    function rotation_y(theta: real) -> matrix:
+        set c = quantum.cos_value(theta)
+        set s = quantum.sin_value(theta)
+        set neg_s = -s
+        if s == 0.0:
+            set neg_s = 0.0
+        return matrix([[c, neg_s], [s, c]])
+
+    function cnot() -> matrix:
+        return matrix([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 1.0, 0.0]])
+
+    function expectation_z(p0: real, p1: real) -> real:
+        return p0 - p1
+
+    function purity2(p0: real) -> real:
+        set p1 = 1.0 - p0
+        return p0 * p0 + p1 * p1
+
+    function visibility(max_count: number, min_count: number) -> real:
+        set denominator = max_count + min_count
+        if denominator == 0:
+            return 0.0
+        return ((max_count - min_count) * 1.0) / denominator
+
+    function estimated_counts(total: number, probability: real) -> real:
+        return total * probability

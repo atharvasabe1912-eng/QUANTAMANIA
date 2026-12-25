@@ -1,0 +1,29 @@
+# v0.53 smoke regression: additional cross-domain scalar helpers
+aim to main:
+    do print hdl.majority3(1, 1, 0)
+    do print hdl.majority3(1, 0, 0)
+    do print hdl.implies_bit(1, 0)
+    do print hdl.implies_bit(0, 0)
+
+    do print nano.energy_pt(10.0, 2.0)
+    do print nano.period_from_frequency(2.0)
+    do print nano.frequency_from_period(0.5)
+
+    do print gpu.total_threads(4, 64)
+    do print gpu.block_offset_2d(1, 2, 16, 16, 4)
+    if gpu.is_last_in_group(63, 64):
+        do print "last"
+    if gpu.is_last_in_group(0, 64):
+        do print "bad last"
+    else:
+        do print "not last"
+
+    do print game.clamp_speed(10.0, 5.0)
+    do print game.clamp_speed(-10.0, 5.0)
+    do print game.score_after(5, -10)
+    do print game.score_after(5, 3)
+
+    if security.is_zero_byte(0):
+        do print "zero byte"
+    do print security.clamp_to_mask(300, 200)
+    do print security.clamp_to_mask(-1, 200)

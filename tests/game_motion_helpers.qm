@@ -1,0 +1,25 @@
+# v0.104 smoke regression: game motion and collision helpers.
+aim to main:
+    do print game.speed_after_friction(10.0, 0.5, 1.0)
+    do print game.speed_after_friction(10.0, 0.5, 10.0)
+
+    if game.point_in_circle(1.0, 1.0, 0.0, 0.0, 2.0):
+        do print "point-inside"
+    if game.point_in_circle(3.0, 3.0, 0.0, 0.0, 2.0):
+        do print "bad-point"
+    else:
+        do print "point-outside"
+
+    if game.circle_overlap(0.0, 0.0, 1.0, 1.5, 0.0, 1.0):
+        do print "circles-overlap"
+    if game.circle_overlap(0.0, 0.0, 1.0, 4.0, 0.0, 1.0):
+        do print "bad-circles"
+    else:
+        do print "circles-separate"
+
+    if game.rect_contains(1.0, 1.0, 0.0, 0.0, 2.0, 2.0):
+        do print "rect-inside"
+    if game.rect_contains(3.0, 1.0, 0.0, 0.0, 2.0, 2.0):
+        do print "bad-rect"
+    else:
+        do print "rect-outside"

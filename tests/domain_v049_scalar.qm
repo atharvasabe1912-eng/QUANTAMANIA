@@ -1,0 +1,37 @@
+# v0.49 smoke regression: additional cross-domain scalar helpers
+aim to main:
+    do print math.min(3.0, 7.0)
+    do print math.max(3.0, 7.0)
+    do print math.sign(-5.0)
+    do print math.sign(0.0)
+    do print math.sign(2.0)
+    do print math.saturate(1.5)
+
+    do print ml.binary_accuracy(1.0, 1.0)
+    do print ml.binary_accuracy(1.0, 0.0)
+    do print ml.threshold(0.5, 0.3)
+    do print ml.threshold(0.2, 0.3)
+    do print ml.squared_error(3.0, 1.0)
+
+    do print hdl.half_adder_sum(1, 0)
+    do print hdl.half_adder_carry(1, 1)
+    do print hdl.eq_bit(1, 1)
+    do print hdl.eq_bit(1, 0)
+    do print hdl.is_zero_bit(0)
+
+    do print game.cooldown_remaining(5.0, 2.0)
+    do print game.cooldown_remaining(1.0, 5.0)
+    if game.aabb_overlap(0.0, 2.0, 1.0, 3.0):
+        do print "overlap"
+    if game.aabb_overlap(0.0, 1.0, 2.0, 3.0):
+        do print "bad overlap"
+    else:
+        do print "no overlap"
+
+    if security.parity_even_byte(2):
+        do print "even"
+    if security.parity_even_byte(3):
+        do print "odd marked even"
+    else:
+        do print "odd"
+    do print security.mask_low_nibble(45)

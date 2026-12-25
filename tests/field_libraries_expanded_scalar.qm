@@ -1,0 +1,26 @@
+# v0.46 smoke regression: expanded scalar helpers in the temporary frontend
+aim to main:
+    do print ml.leaky_relu(-2.0, 0.1)
+    do print ml.step(-1.0)
+    do print ml.step(0.0)
+    do print hdl.and_bit(1, 1)
+    do print hdl.or_bit(0, 1)
+    do print hdl.not_bit(1)
+    do print hdl.xor_bit(1, 0)
+    do print hdl.mux(0, 7, 9)
+    do print hdl.full_adder_sum(1, 1, 0)
+    do print hdl.full_adder_carry(1, 1, 0)
+    do print sys.align_up(13, 8)
+    do print sys.ring_index(-1, 8)
+    do print sys.page_count(4097, 4096)
+    if sys.bit_set(5, 0):
+        do print "bit0"
+    do print nano.aspect_ratio(10.0, 2.0)
+    do print nano.ohms_law_voltage(2.0, 3.0)
+    do print nano.capacitance_qv(10.0, 2.0)
+    do print security.clamp_byte(300)
+    if game.in_range(5.0, 1.0, 10.0):
+        do print "in range"
+    do print game.damage_multiplier(1.0)
+    do print vfx.saturate(1.5)
+    do print vfx.smoothstep(0.0, 1.0, 0.5)

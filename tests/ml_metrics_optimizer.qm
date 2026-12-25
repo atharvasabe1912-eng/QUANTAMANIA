@@ -1,0 +1,9 @@
+# v0.105 regression: ML metrics and optimizer primitives.
+aim to main:
+    do print ml.accuracy(8, 10)
+    do print ml.precision(3, 1)
+    do print ml.recall(3, 1)
+    do print ml.f1_score(0.75, 0.75)
+    do print ml.gradient_step(1.0, 0.5, 0.1)
+    do print ml.huber_loss(0.5, 1.0)
+    do print ml.huber_loss(2.0, 1.0)

@@ -1,0 +1,24 @@
+# v0.103 native regression: vector color compositing helpers.
+aim to main:
+    set base = vfx.color(0.25, 0.5, 0.75)
+    set layer = vfx.color(0.5, 0.25, 0.0)
+
+    set over = vfx.overlay(base, layer)
+    do print over[0]
+    do print over[1]
+    do print over[2]
+
+    set screen = vfx.screen_blend(base, layer)
+    do print screen[0]
+    do print screen[1]
+    do print screen[2]
+
+    set blended = vfx.alpha_blend(base, layer, 0.5)
+    do print blended[0]
+    do print blended[1]
+    do print blended[2]
+
+    set opaque = vfx.alpha_blend(base, layer, 2.0)
+    do print opaque[0]
+    do print opaque[1]
+    do print opaque[2]

@@ -1,0 +1,26 @@
+# v0.102 semantic regression: negated membership operator types.
+aim to main:
+    set valid_source = "aim to main:\n    set a = 2 not in [1, 2]\n    set b = \"am\" not in \"quantum\""
+    set valid_lexer = QuantamaniaLexer(valid_source)
+    set valid_parser = QuantamaniaParser(valid_lexer.scan())
+    set valid_tree = valid_parser.parse()
+    set valid_semantic = QuantamaniaSemantic(valid_tree)
+    if len(valid_parser.errors) == 0 and valid_semantic.verify():
+        do print "PASS not in accepted"
+    else:
+        do print "FAIL not in accepted"
+
+    set bad_source = "aim to main:\n    set bad = 2 not in 9"
+    set bad_lexer = QuantamaniaLexer(bad_source)
+    set bad_parser = QuantamaniaParser(bad_lexer.scan())
+    set bad_tree = bad_parser.parse()
+    set bad_semantic = QuantamaniaSemantic(bad_tree)
+    set bad_valid = bad_semantic.verify()
+    set found = false
+    for error in bad_semantic.errors:
+        if "requires text or collection on the right" in error:
+            set found = true
+    if len(bad_parser.errors) == 0 and bad_valid == false and found:
+        do print "PASS non-container not in rejected"
+    else:
+        do print "FAIL non-container not in rejected"

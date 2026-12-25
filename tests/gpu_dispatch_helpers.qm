@@ -1,0 +1,25 @@
+# v0.107 smoke regression: GPU dispatch/indexing helpers.
+aim to main:
+    if gpu.is_active_thread(3, 4):
+        do print "active"
+    if gpu.is_active_thread(4, 4):
+        do print "bad-active"
+    else:
+        do print "inactive"
+    do print gpu.required_threads(13, 4)
+    do print gpu.required_threads(10, 0)
+    do print gpu.shared_mem_bytes(256, 4)
+    do print gpu.tile_linear(2, 3, 8)
+    do print gpu.occupancy_percent(24, 32)
+    do print gpu.tile_end_exclusive(0, 4, 13)
+    do print gpu.tile_end_exclusive(3, 4, 13)
+    do print gpu.tile_end_exclusive(2, 0, 13)
+    do print gpu.linear_byte_offset(4, 3, 10, 4)
+    do print gpu.linear_byte_offset(7, 2, 8, 4)
+    do print gpu.linear_byte_offset(1, 1, 0, 4)
+    do print gpu.shared_bank_stride(31, 32)
+    do print gpu.shared_bank_stride(33, 32)
+    do print gpu.shared_bank_stride(7, 0)
+    do print gpu.occupancy_fraction(3, 4)
+    do print gpu.occupancy_fraction(1, 8)
+    do print gpu.occupancy_fraction(5, 8)

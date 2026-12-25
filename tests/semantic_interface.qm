@@ -1,0 +1,46 @@
+# v0.37 semantic regression: interfaces, implementations and typed interface values
+
+aim to main:
+    set valid_source = "interface Shape:\n    method area() -> real\nclass Circle implements Shape:\n    method area() -> real:\n        return 3.0\naim to main:\n    set s: Shape = " + "new" + " Circle()" + "\n    do print s.area()"
+    set valid_lexer = QuantamaniaLexer(valid_source)
+    set valid_parser = QuantamaniaParser(valid_lexer.scan())
+    set valid_tree = valid_parser.parse()
+    set valid_semantic = QuantamaniaSemantic(valid_tree)
+    if len(valid_parser.errors) == 0 and valid_semantic.verify():
+        do print "PASS valid interface implementation accepted"
+    else:
+        do print "FAIL valid interface implementation accepted"
+        for error in valid_parser.errors:
+            do print error
+        for error in valid_semantic.errors:
+            do print error
+
+    set missing_source = "interface Shape:\n    method area() -> real\nclass Broken implements Shape:\n    method other() -> real:\n        return 1.0\naim to main:\n    do print 0"
+    set missing_lexer = QuantamaniaLexer(missing_source)
+    set missing_parser = QuantamaniaParser(missing_lexer.scan())
+    set missing_tree = missing_parser.parse()
+    set missing_semantic = QuantamaniaSemantic(missing_tree)
+    if len(missing_parser.errors) == 0 and missing_semantic.verify() == false and len(missing_semantic.errors) > 0:
+        do print "PASS missing interface method rejected"
+    else:
+        do print "FAIL missing interface method rejected"
+
+    set return_source = "interface Shape:\n    method area() -> real\nclass Wrong implements Shape:\n    method area() -> number:\n        return 1\naim to main:\n    do print 0"
+    set return_lexer = QuantamaniaLexer(return_source)
+    set return_parser = QuantamaniaParser(return_lexer.scan())
+    set return_tree = return_parser.parse()
+    set return_semantic = QuantamaniaSemantic(return_tree)
+    if len(return_parser.errors) == 0 and return_semantic.verify() == false and len(return_semantic.errors) > 0:
+        do print "PASS wrong interface return type rejected"
+    else:
+        do print "FAIL wrong interface return type rejected"
+
+    set assign_source = "interface Shape:\n    method area() -> real\nclass Plain:\n    method area() -> real:\n        return 1.0\naim to main:\n    set s: Shape = " + "new" + " Plain()" + "\n    do print s.area()"
+    set assign_lexer = QuantamaniaLexer(assign_source)
+    set assign_parser = QuantamaniaParser(assign_lexer.scan())
+    set assign_tree = assign_parser.parse()
+    set assign_semantic = QuantamaniaSemantic(assign_tree)
+    if len(assign_parser.errors) == 0 and assign_semantic.verify() == false and len(assign_semantic.errors) > 0:
+        do print "PASS non-implementing class assignment rejected"
+    else:
+        do print "FAIL non-implementing class assignment rejected"

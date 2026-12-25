@@ -1,0 +1,47 @@
+# v0.33 semantic regression: VFX/game helpers and vector scaling
+set library_source = read_text("stdlib/math.qm") + "\n" + read_text("stdlib/vfx.qm") + "\n" + read_text("stdlib/game.qm")
+
+aim to main:
+    set valid_source = library_source + "\naim to main:\n    set c = vfx.color(0.0, 0.5, 1.0)\n    set scaled = c * 0.5\n    set moved = game.move_toward(c, c, 0.5)\n    set clamped = game.clamp01(1.5)"
+    set valid_lexer = QuantamaniaLexer(valid_source)
+    set valid_parser = QuantamaniaParser(valid_lexer.scan())
+    set valid_tree = valid_parser.parse()
+    set valid_semantic = QuantamaniaSemantic(valid_tree)
+    if len(valid_parser.errors) == 0 and valid_semantic.verify():
+        do print "PASS VFX and game calls accepted"
+    else:
+        do print "FAIL VFX and game calls accepted"
+        for error in valid_parser.errors:
+            do print error
+        for error in valid_semantic.errors:
+            do print error
+
+    set arity_source = library_source + "\naim to main:\n    set c = vfx.color(0.0, 0.5, 1.0)\n    set bad = vfx.mix(c, c)"
+    set arity_lexer = QuantamaniaLexer(arity_source)
+    set arity_parser = QuantamaniaParser(arity_lexer.scan())
+    set arity_tree = arity_parser.parse()
+    set arity_semantic = QuantamaniaSemantic(arity_tree)
+    if len(arity_parser.errors) == 0 and arity_semantic.verify() == false and len(arity_semantic.errors) > 0:
+        do print "PASS VFX arity rejected"
+    else:
+        do print "FAIL VFX arity rejected"
+
+    set type_source = library_source + "\naim to main:\n    set d = game.distance(\"text\", vector([0.0, 0.0]))"
+    set type_lexer = QuantamaniaLexer(type_source)
+    set type_parser = QuantamaniaParser(type_lexer.scan())
+    set type_tree = type_parser.parse()
+    set type_semantic = QuantamaniaSemantic(type_tree)
+    if len(type_parser.errors) == 0 and type_semantic.verify() == false and len(type_semantic.errors) > 0:
+        do print "PASS game argument type rejected"
+    else:
+        do print "FAIL game argument type rejected"
+
+    set operator_source = library_source + "\naim to main:\n    set a = vector([1.0, 2.0])\n    set b = vector([3.0, 4.0])\n    set bad = a / b"
+    set operator_lexer = QuantamaniaLexer(operator_source)
+    set operator_parser = QuantamaniaParser(operator_lexer.scan())
+    set operator_tree = operator_parser.parse()
+    set operator_semantic = QuantamaniaSemantic(operator_tree)
+    if len(operator_parser.errors) == 0 and operator_semantic.verify() == false and len(operator_semantic.errors) > 0:
+        do print "PASS vector division rejected"
+    else:
+        do print "FAIL vector division rejected"

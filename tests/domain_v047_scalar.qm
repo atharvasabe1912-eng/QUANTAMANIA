@@ -1,0 +1,37 @@
+# v0.47 smoke regression: GPU/processor/embedded scalar helpers
+aim to main:
+    # gpu
+    do print gpu.global_id(3, 2, 64)
+    do print gpu.linear_index_2d(4, 3, 10)
+    do print gpu.linear_index_3d(1, 2, 3, 4, 5)
+    do print gpu.tile_origin(3, 128)
+    do print gpu.tile_count(1000, 256)
+    do print gpu.lane_in_warp(35, 32)
+    do print gpu.warp_id(35, 32)
+    do print gpu.coalesced_offset(1024, 5, 4)
+    do print gpu.shared_bank_index(33, 32)
+
+    # processor
+    do print processor.pc_next(4096, 4)
+    do print processor.extract_field(53, 2, 3)
+    do print processor.zero_flag(0)
+    do print processor.zero_flag(7)
+    do print processor.sign_flag(-1)
+    do print processor.mux2(0, 11, 22)
+    do print processor.mux2(1, 11, 22)
+
+    # embedded
+    set r = 0
+    r = embedded.reg_set_bit(r, 3)
+    r = embedded.reg_set_bit(r, 1)
+    do print r
+    r = embedded.reg_toggle_bit(r, 1)
+    do print r
+    r = embedded.reg_clear_bit(r, 3)
+    do print r
+    do print embedded.peripheral_offset(1000, 4, 16)
+    if embedded.ring_empty(0, 0, 8):
+        do print "ring empty"
+    if embedded.ring_full(7, 0, 8):
+        do print "ring full"
+    do print embedded.reg_keep_low_bits(45, 4)

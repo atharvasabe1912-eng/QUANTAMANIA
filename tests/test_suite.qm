@@ -1,0 +1,4 @@
+aim to main:
+    do print "Run examples/sum_numbers.qm; expected output 60"
+    do print "Run examples/oop.qm; expected output 80"
+    do print "These are manual smoke tests, not an automated assertion suite yet."

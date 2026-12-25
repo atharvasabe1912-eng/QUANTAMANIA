@@ -1,0 +1,109 @@
+# GPU compute helpers (v0.47). Indexing/tiling math primitives, not a GPU backend.
+namespace gpu:
+    function global_id(local_id: number, group_id: number, group_size: number) -> number:
+        return group_id * group_size + local_id
+
+    function linear_index_2d(x: number, y: number, width: number) -> number:
+        return y * width + x
+
+    function linear_index_3d(x: number, y: number, z: number, width: number, height: number) -> number:
+        return (z * height + y) * width + x
+
+    function tile_origin(tile_id: number, tile_size: number) -> number:
+        return tile_id * tile_size
+
+    function tile_count(total: number, tile_size: number) -> number:
+        if tile_size <= 0:
+            return 0
+        return (total + tile_size - 1) / tile_size
+
+    function lane_in_warp(global_lane: number, warp_size: number) -> number:
+        if warp_size <= 0:
+            return 0
+        return global_lane % warp_size
+
+    function warp_id(global_lane: number, warp_size: number) -> number:
+        if warp_size <= 0:
+            return 0
+        return global_lane / warp_size
+
+    function coalesced_offset(base: number, lane: number, stride: number) -> number:
+        return base + lane * stride
+
+    function shared_bank_index(index: number, banks: number) -> number:
+        if banks <= 0:
+            return 0
+        set bank = index % banks
+        if bank < 0:
+            return bank + banks
+        else:
+            return bank
+
+    function group_count(total: number, group_size: number) -> number:
+        return gpu.tile_count(total, group_size)
+
+    function work_items(groups: number, group_size: number) -> number:
+        return groups * group_size
+
+    function strided_index(base: number, index: number, stride: number) -> number:
+        return base + index * stride
+
+    function is_first_in_group(local_id: number) -> boolean:
+        return local_id == 0
+
+    function total_threads(groups: number, group_size: number) -> number:
+        return groups * group_size
+
+    function block_offset_2d(block_x: number, block_y: number, block_width: number, block_height: number, grid_width_blocks: number) -> number:
+        set block_linear = block_y * grid_width_blocks + block_x
+        return block_linear * block_width * block_height
+
+    function is_last_in_group(local_id: number, group_size: number) -> boolean:
+        return local_id == group_size - 1
+
+    function is_active_thread(global_id: number, total: number) -> boolean:
+        return global_id < total
+
+    function required_threads(total_items: number, items_per_thread: number) -> number:
+        if items_per_thread <= 0:
+            return 0
+        return gpu.tile_count(total_items, items_per_thread)
+
+    function shared_mem_bytes(elements: number, bytes_per_element: number) -> number:
+        if elements <= 0:
+            return 0
+        if bytes_per_element <= 0:
+            return 0
+        return elements * bytes_per_element
+
+    function tile_linear(x: number, y: number, tiles_x: number) -> number:
+        return y * tiles_x + x
+
+    function occupancy_percent(active_warps: number, max_warps: number) -> real:
+        if max_warps <= 0:
+            return 0.0
+        return (active_warps * 100.0) / max_warps
+
+    function tile_end_exclusive(tile_id: number, tile_size: number, total: number) -> number:
+        if tile_size <= 0:
+            return 0
+        if total <= 0:
+            return 0
+        return sys.clamp_int((tile_id + 1) * tile_size, 0, total)
+
+    function linear_byte_offset(x: number, y: number, width: number, bytes_per_element: number) -> number:
+        if width <= 0:
+            return 0
+        if bytes_per_element <= 0:
+            return 0
+        return gpu.linear_index_2d(x, y, width) * bytes_per_element
+
+    function shared_bank_stride(width: number, bank_count: number) -> number:
+        if bank_count <= 0:
+            return width
+        return sys.align_up(width, bank_count) + 1
+
+    function occupancy_fraction(active_warps: number, max_warps: number) -> real:
+        if max_warps <= 0:
+            return 0.0
+        return (active_warps * 1.0) / max_warps

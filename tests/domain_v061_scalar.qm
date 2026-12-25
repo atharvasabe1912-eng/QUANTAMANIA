@@ -1,0 +1,20 @@
+# v0.61 smoke regression: additional cross-domain scalar helpers
+aim to main:
+    do print math.hypot_sq(3.0, 4.0)
+    do print math.copy_sign(5.0, -1.0)
+    do print math.copy_sign(5.0, 1.0)
+
+    do print sys.wrap_index(-1, 4)
+    do print sys.wrap_index(4, 4)
+
+    do print nano.ohmic_power_vr(10.0, 5.0)
+
+    do print security.to_lower_ascii(65)
+    do print security.to_lower_ascii(97)
+
+    do print hdl.decrement_mod(0, 3)
+    do print hdl.decrement_mod(2, 3)
+
+    do print embedded.pwm_period_ticks(1000, 100)
+
+    do print game.xp_progress(25, 100)

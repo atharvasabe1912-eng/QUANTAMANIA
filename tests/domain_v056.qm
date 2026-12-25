@@ -1,0 +1,41 @@
+# v0.56 regression: additional cross-domain helpers (native)
+aim to main:
+    do print math.lerp_clamped(0.0, 10.0, 1.5)
+    do print math.lerp_clamped(0.0, 10.0, -1.0)
+    do print math.lerp_clamped(0.0, 10.0, 0.25)
+    do print math.clamp_magnitude(5.0, 3.0)
+    do print math.clamp_magnitude(-5.0, 3.0)
+    do print math.clamp_magnitude(2.0, 3.0)
+
+    do print sys.kb_to_bytes(2.0)
+    do print sys.mb_to_bytes(1.0)
+
+    do print collections.min_index(vector([3.0, 1.0, 2.0]))
+    do print collections.max_index(vector([3.0, 1.0, 2.0]))
+
+    do print game.heal(5.0, 3.0, 10.0)
+    do print game.heal(9.0, 5.0, 10.0)
+    do print game.direction_sign(-2.0)
+    do print game.direction_sign(0.0)
+    do print game.direction_sign(4.0)
+
+    do print nano.force_ma(2.0, 3.0)
+    do print nano.kinetic_energy(2.0, 3.0)
+
+    if security.is_ascii_digit(53):
+        do print "digit"
+    if security.is_ascii_digit(65):
+        do print "bad digit"
+    else:
+        do print "not digit"
+    if security.is_ascii_upper(65):
+        do print "upper"
+    if security.is_ascii_upper(97):
+        do print "bad upper"
+    else:
+        do print "not upper"
+
+    do print hdl.compare_lt(2, 3)
+    do print hdl.compare_lt(3, 2)
+    do print hdl.compare_eq(5, 5)
+    do print hdl.compare_eq(5, 4)

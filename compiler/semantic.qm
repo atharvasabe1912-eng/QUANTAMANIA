@@ -1,0 +1,830 @@
+# Semantic validation over the statement AST
+class QuantamaniaSemantic:
+    init(ast):
+        set this.ast = ast
+        set this.symbols = SymbolTable()
+        set this.types = TypeSystem()
+        set this.errors = []
+        set this.function_names = []
+        set this.function_arities = {}
+        set this.function_parameter_types = {}
+        set this.function_return_types = {}
+        set this.namespace_names = []
+        set this.interface_names = []
+        set this.interface_methods = {}
+        set this.class_interfaces = {}
+        set this.function_depth = 0
+        set this.loop_depth = 0
+        set this.current_function_return_types = []
+        set this.current_function_names = []
+
+    method qualified_function_name(name, namespace_name):
+        if namespace_name == "":
+            return name
+        return namespace_name + "." + name
+
+    method namespaced_call_name(node):
+        if len(node.children) == 0:
+            return ""
+        set callee = node.children[0]
+        if callee.kind != "MEMBER" or len(callee.children) == 0:
+            return ""
+        set base = callee.children[0]
+        if base.kind != "NAME" or base.value not in this.namespace_names:
+            return ""
+        return base.value + "." + callee.value
+
+    method interface_call_return_type(node):
+        set callee = node.children[0]
+        if callee.kind != "MEMBER" or len(callee.children) == 0:
+            return ""
+        set base = callee.children[0]
+        if base.kind != "NAME":
+            return ""
+        set base_type = this.symbols.lookup(base.value)
+        if base_type not in this.interface_names:
+            return ""
+        set key = base_type + "." + callee.value
+        if key not in this.interface_methods:
+            return ""
+        return this.interface_methods[key].type_name
+
+    method collect_interfaces(node):
+        if node.kind == "INTERFACE":
+            if node.value in this.interface_names:
+                this.errors.append("Duplicate interface '" + node.value + "' at line " + str(node.line))
+            else:
+                this.interface_names.append(node.value)
+                for method_node in node.children[0].children:
+                    if method_node.kind != "METHOD":
+                        this.errors.append("Interfaces can contain only method signatures at line " + str(method_node.line))
+                    else:
+                        this.interface_methods[node.value + "." + method_node.value] = method_node
+            return
+        if node.kind == "CLASS" and node.value.find("::") >= 0:
+            set marker = node.value.find("::")
+            set class_name = node.value[0:marker]
+            set interface_name = node.value[marker + 2:len(node.value)]
+            this.class_interfaces[class_name] = interface_name
+        for child in node.children:
+            this.collect_interfaces(child)
+
+    method verify_interface_implementation(node, class_name, interface_name):
+        if interface_name not in this.interface_names:
+            this.errors.append("Unknown interface '" + interface_name + "' for class '" + class_name + "' at line " + str(node.line))
+            return
+        set body = node.children[0]
+        for key in this.interface_methods:
+            if key.find(interface_name + ".") == 0:
+                set method_name = key[len(interface_name) + 1:len(key)]
+                set implementation = null
+                for child in body.children:
+                    if child.kind == "METHOD" and child.value == method_name:
+                        set implementation = child
+                if implementation == null:
+                    this.errors.append("Class '" + class_name + "' does not implement '" + method_name + "' at line " + str(node.line))
+                else:
+                    set signature = this.interface_methods[key]
+                    if len(implementation.children) - 1 != len(signature.children):
+                        this.errors.append("Class '" + class_name + "' method '" + method_name + "' has wrong arity at line " + str(node.line))
+                    if implementation.type_name != signature.type_name:
+                        this.errors.append("Class '" + class_name + "' method '" + method_name + "' has wrong return type at line " + str(node.line))
+                    set parameter_index = 0
+                    while parameter_index < len(signature.children):
+                        if implementation.children[parameter_index].type_name != signature.children[parameter_index].type_name:
+                            this.errors.append("Class '" + class_name + "' method '" + method_name + "' has wrong parameter type at line " + str(node.line))
+                        set parameter_index = parameter_index + 1
+
+    method is_numeric_type(type_name):
+        if type_name == "number" or type_name == "integer":
+            return true
+        if type_name == "real":
+            return true
+        if type_name == "complex":
+            return true
+        return false
+
+    method byte_literal_value(node):
+        if node.kind != "NUMBER":
+            return -1
+        if node.value.find(".") >= 0:
+            return -1
+        set value = int(node.value)
+        if value < 0 or value > 255:
+            return -1
+        return value
+
+    method arithmetic_type(left_type, right_type):
+        if left_type == "complex" or right_type == "complex":
+            return "complex"
+        if left_type == "real" or right_type == "real":
+            return "real"
+        return "number"
+
+    method expression_type(node):
+        if node.kind == "NUMBER":
+            if node.value.find(".") >= 0:
+                return "real"
+            return "number"
+        if node.kind == "STRING":
+            return "text"
+        if node.kind == "BOOLEAN":
+            return "boolean"
+        if node.kind == "NAME":
+            if node.value == "this":
+                return "object"
+            set name_type = this.symbols.lookup(node.value)
+            if name_type == "UNDEFINED":
+                this.errors.append("Undefined name '" + node.value + "' at line " + str(node.line))
+            return name_type
+        if node.kind == "BINARY":
+            set left_type = this.expression_type(node.children[0])
+            set right_type = this.expression_type(node.children[1])
+            if left_type == "buffer" or right_type == "buffer":
+                this.errors.append("Buffer values do not support operators at line " + str(node.line))
+                return "unknown"
+            if node.value == "in" or node.value == "not in":
+                if left_type == "text" and right_type == "text":
+                    return "boolean"
+                if right_type == "array" or right_type == "vector" or right_type == "matrix":
+                    if left_type == "number" or left_type == "text" or left_type == "boolean" or left_type == "unknown":
+                        return "boolean"
+                if left_type != "unknown" and right_type != "unknown":
+                    this.errors.append("Operator '" + node.value + "' requires text or collection on the right at line " + str(node.line))
+                return "unknown"
+            if node.value == "and" or node.value == "or" or node.value == "xor":
+                if left_type == "boolean" and right_type == "boolean":
+                    return "boolean"
+                if left_type != "unknown" and right_type != "unknown":
+                    this.errors.append("Logical '" + node.value + "' requires boolean operands at line " + str(node.line))
+                return "unknown"
+            if node.value == "&" or node.value == "|" or node.value == "bxor" or node.value == "<<" or node.value == ">>":
+                if left_type != "unknown" and right_type != "unknown":
+                    if left_type == "real" or right_type == "real" or left_type == "complex" or right_type == "complex" or this.is_numeric_type(left_type) == false or this.is_numeric_type(right_type) == false:
+                        this.errors.append("Bitwise operator '" + node.value + "' requires integer operands at line " + str(node.line))
+                        return "unknown"
+                return "number"
+            if left_type == "vector" or right_type == "vector" or left_type == "matrix" or right_type == "matrix":
+                if left_type != "unknown" and right_type != "unknown":
+                    if left_type == "vector" and right_type == "vector":
+                        if node.value == "+" or node.value == "-":
+                            return "vector"
+                        if node.value == "*":
+                            return "real"
+                        if node.value == "==" or node.value == "!=":
+                            return "boolean"
+                    if left_type == "matrix" and right_type == "matrix":
+                        if node.value == "+" or node.value == "-" or node.value == "*":
+                            return "matrix"
+                        if node.value == "==" or node.value == "!=":
+                            return "boolean"
+                    if left_type == "matrix" and right_type == "vector" and node.value == "*":
+                        return "vector"
+                    if left_type == "vector" and this.is_numeric_type(right_type):
+                        if node.value == "*" or node.value == "/":
+                            return "vector"
+                    if this.is_numeric_type(left_type) and right_type == "vector" and node.value == "*":
+                        return "vector"
+                    this.errors.append("Operator '" + node.value + "' is not supported for " + left_type + " and " + right_type + " at line " + str(node.line))
+                    return "unknown"
+                return "unknown"
+            set left_numeric = this.is_numeric_type(left_type)
+            set right_numeric = this.is_numeric_type(right_type)
+            if left_type != "unknown" and right_type != "unknown":
+                if node.value == "+":
+                    if left_numeric and right_numeric:
+                        return this.arithmetic_type(left_type, right_type)
+                    if left_type == "text" and right_type == "text":
+                        return "text"
+                    this.errors.append("Operator '+' cannot combine " + left_type + " and " + right_type + " at line " + str(node.line))
+                    return "unknown"
+                if node.value == "-" or node.value == "*" or node.value == "/" or node.value == "%" or node.value == "^":
+                    if left_numeric and right_numeric:
+                        return this.arithmetic_type(left_type, right_type)
+                    this.errors.append("Operator '" + node.value + "' requires numeric operands at line " + str(node.line))
+                    return "unknown"
+                if node.value == "<" or node.value == ">" or node.value == "<=" or node.value == ">=":
+                    if left_type == "complex" or right_type == "complex":
+                        this.errors.append("Relational operator '" + node.value + "' does not support complex values at line " + str(node.line))
+                        return "unknown"
+                    if left_numeric and right_numeric:
+                        return "boolean"
+                    if left_type == "text" and right_type == "text":
+                        return "boolean"
+                    this.errors.append("Operator '" + node.value + "' requires two numbers or two text values at line " + str(node.line))
+                    return "unknown"
+            if node.value == "==" or node.value == "!=":
+                if left_type == "complex" or right_type == "complex":
+                    if left_type != right_type:
+                        this.errors.append("Equality operator '" + node.value + "' requires two complex values at line " + str(node.line))
+                        return "unknown"
+                if left_type != "unknown" and right_type != "unknown" and left_type != right_type:
+                    if left_numeric == false or right_numeric == false:
+                        this.errors.append("Equality operator '" + node.value + "' cannot compare " + left_type + " with " + right_type + " at line " + str(node.line))
+                return "boolean"
+            if node.value == "<" or node.value == ">" or node.value == "<=" or node.value == ">=":
+                if left_type != "unknown" and right_type != "unknown":
+                    if left_numeric == false or right_numeric == false:
+                        if left_type != "text" or right_type != "text":
+                            this.errors.append("Operator '" + node.value + "' requires two numbers or two text values at line " + str(node.line))
+                return "boolean"
+            if left_numeric and right_numeric:
+                return this.arithmetic_type(left_type, right_type)
+            if left_type == "text" and right_type == "text" and node.value == "+":
+                return "text"
+            return "unknown"
+        if node.kind == "UNARY":
+            set operand_type = this.expression_type(node.children[0])
+            if node.value == "-":
+                if this.is_numeric_type(operand_type) == false and operand_type != "unknown":
+                    this.errors.append("Unary '-' requires a numeric operand at line " + str(node.line))
+                    return "unknown"
+                if operand_type == "real":
+                    return "real"
+                return "number"
+            if node.value == "not":
+                if operand_type != "boolean" and operand_type != "unknown":
+                    this.errors.append("Unary 'not' requires a boolean operand at line " + str(node.line))
+                    return "unknown"
+                return "boolean"
+            if node.value == "~":
+                if operand_type != "unknown":
+                    if operand_type == "real" or operand_type == "complex" or this.is_numeric_type(operand_type) == false:
+                        this.errors.append("Unary '~' requires an integer operand at line " + str(node.line))
+                        return "unknown"
+                return "number"
+            return "unknown"
+        if node.kind == "ARRAY":
+            for child in node.children:
+                this.expression_type(child)
+            return "array"
+        if node.kind == "CALL":
+            set interface_result = this.interface_call_return_type(node)
+            if interface_result != "":
+                return interface_result
+            set dsl_call = this.namespaced_call_name(node)
+            if dsl_call != "":
+                set arg_offset = 1
+                while arg_offset < len(node.children):
+                    this.expression_type(node.children[arg_offset])
+                    set arg_offset = arg_offset + 1
+                if dsl_call not in this.function_names:
+                    this.errors.append("Unknown function '" + dsl_call + "' at line " + str(node.line))
+                else:
+                    if dsl_call in this.function_arities and len(node.children) - 1 != this.function_arities[dsl_call]:
+                        this.errors.append("Function '" + dsl_call + "' expects " + str(this.function_arities[dsl_call]) + " argument(s) but received " + str(len(node.children) - 1) + " at line " + str(node.line))
+                    set expected_types = this.function_parameter_types.get(dsl_call)
+                    if expected_types != None:
+                        set argument_index = 0
+                        while argument_index < len(expected_types) and argument_index + 1 < len(node.children):
+                            set expected_type = expected_types[argument_index]
+                            set actual_type = this.expression_type(node.children[argument_index + 1])
+                            if expected_type != "unknown" and actual_type != "unknown" and expected_type != actual_type:
+                                if this.types.compatible(expected_type, actual_type) == false:
+                                    this.errors.append("Argument " + str(argument_index + 1) + " to function '" + dsl_call + "' must be " + expected_type + " at line " + str(node.line))
+                            set argument_index = argument_index + 1
+                set dsl_result_type = this.function_return_types.get(dsl_call)
+                if dsl_result_type != None:
+                    return dsl_result_type
+                return "unknown"
+            if node.children[0].kind == "NAME":
+                set function_name = node.children[0].value
+                if function_name != "print" and function_name != "len" and function_name != "new" and function_name != "super" and function_name != "complex" and function_name != "vector" and function_name != "matrix" and function_name != "buffer" and function_name != "buffer_append" and function_name != "buffer_slice" and function_name != "buffer_xor" and function_name != "buffer_equal" and function_name not in this.function_names:
+                    this.errors.append("Unknown function '" + function_name + "' at line " + str(node.line))
+                else:
+                    if function_name in this.function_arities and len(node.children) - 1 != this.function_arities[function_name]:
+                        this.errors.append("Function '" + function_name + "' expects " + str(this.function_arities[function_name]) + " argument(s) but received " + str(len(node.children) - 1) + " at line " + str(node.line))
+                    if function_name == "len" and len(node.children) != 2:
+                        this.errors.append("Function 'len' expects 1 argument at line " + str(node.line))
+                    if function_name == "complex" and len(node.children) != 3:
+                        this.errors.append("Function 'complex' expects 2 arguments at line " + str(node.line))
+                    if function_name == "vector" and len(node.children) != 2:
+                        this.errors.append("Function 'vector' expects 1 array argument at line " + str(node.line))
+                    if function_name == "matrix" and len(node.children) != 2:
+                        this.errors.append("Function 'matrix' expects 1 nested array argument at line " + str(node.line))
+                    if function_name == "buffer" and len(node.children) != 2:
+                        this.errors.append("Function 'buffer' expects 1 array argument at line " + str(node.line))
+                    if function_name == "buffer_append" and len(node.children) != 3:
+                        this.errors.append("Function 'buffer_append' expects 2 arguments at line " + str(node.line))
+                    if function_name == "buffer_slice" and len(node.children) != 4:
+                        this.errors.append("Function 'buffer_slice' expects 3 arguments at line " + str(node.line))
+                    if function_name == "buffer_xor" and len(node.children) != 3:
+                        this.errors.append("Function 'buffer_xor' expects 2 buffer arguments at line " + str(node.line))
+                    if function_name == "buffer_equal" and len(node.children) != 3:
+                        this.errors.append("Function 'buffer_equal' expects 2 buffer arguments at line " + str(node.line))
+            if node.children[0].kind == "NAME" and node.children[0].value == "len" and len(node.children) == 2:
+                set length_input_type = this.expression_type(node.children[1])
+                if length_input_type != "array" and length_input_type != "vector" and length_input_type != "matrix" and length_input_type != "buffer" and length_input_type != "text" and length_input_type != "unknown":
+                    this.errors.append("Function 'len' requires an array, vector, matrix, buffer or text argument at line " + str(node.line))
+                return "number"
+            set arg_index = 1
+            if node.children[0].kind == "NAME" and node.children[0].value == "new":
+                set arg_index = 2
+            while arg_index < len(node.children):
+                this.expression_type(node.children[arg_index])
+                set arg_index = arg_index + 1
+            if node.children[0].kind == "NAME" and node.children[0].value == "complex":
+                set component_index = 1
+                while component_index < len(node.children):
+                    set component_type = this.expression_type(node.children[component_index])
+                    if component_type != "number" and component_type != "integer" and component_type != "real" and component_type != "unknown":
+                        this.errors.append("Function 'complex' requires numeric components at line " + str(node.line))
+                    set component_index = component_index + 1
+            if node.children[0].kind == "NAME" and (node.children[0].value == "vector" or node.children[0].value == "matrix" or node.children[0].value == "buffer"):
+                set container_type = "unknown"
+                if len(node.children) > 1:
+                    container_type = this.expression_type(node.children[1])
+                if container_type != "array" and container_type != "unknown":
+                    this.errors.append("Function '" + node.children[0].value + "' requires an array argument at line " + str(node.line))
+                if node.children[0].value == "buffer" and len(node.children) > 1:
+                    set byte_index = 0
+                    while byte_index < len(node.children[1].children):
+                        if this.byte_literal_value(node.children[1].children[byte_index]) < 0:
+                            this.errors.append("Function 'buffer' requires integer byte values from 0 to 255 at line " + str(node.line))
+                        set byte_index = byte_index + 1
+            if node.children[0].kind == "NAME" and (node.children[0].value == "buffer_append" or node.children[0].value == "buffer_slice" or node.children[0].value == "buffer_xor" or node.children[0].value == "buffer_equal"):
+                set buffer_op = node.children[0].value
+                set buffer_arg_type = "unknown"
+                if len(node.children) > 1:
+                    set buffer_arg_type = this.expression_type(node.children[1])
+                if buffer_arg_type != "buffer" and buffer_arg_type != "unknown":
+                    this.errors.append("Function '" + buffer_op + "' requires a buffer argument at line " + str(node.line))
+                if buffer_op == "buffer_append" and len(node.children) > 2:
+                    set append_type = this.expression_type(node.children[2])
+                    if append_type != "number" and append_type != "integer" and append_type != "unknown":
+                        this.errors.append("Function 'buffer_append' requires an integer byte value at line " + str(node.line))
+                    if node.children[2].kind == "NUMBER" and (node.children[2].value.find(".") >= 0 or int(node.children[2].value) < 0 or int(node.children[2].value) > 255):
+                        this.errors.append("Function 'buffer_append' requires an integer byte value from 0 to 255 at line " + str(node.line))
+                if buffer_op == "buffer_slice" and len(node.children) > 2:
+                    set start_type = this.expression_type(node.children[2])
+                    set end_type = "unknown"
+                    if len(node.children) > 3:
+                        set end_type = this.expression_type(node.children[3])
+                    if start_type != "number" and start_type != "integer" and start_type != "real" and start_type != "unknown":
+                        this.errors.append("Function 'buffer_slice' requires numeric indexes at line " + str(node.line))
+                    if end_type != "number" and end_type != "integer" and end_type != "real" and end_type != "unknown":
+                        this.errors.append("Function 'buffer_slice' requires numeric indexes at line " + str(node.line))
+                if (buffer_op == "buffer_xor" or buffer_op == "buffer_equal") and len(node.children) > 2:
+                    set other_buffer_type = this.expression_type(node.children[2])
+                    if other_buffer_type != "buffer" and other_buffer_type != "unknown":
+                        this.errors.append("Function '" + buffer_op + "' requires two buffer arguments at line " + str(node.line))
+            if node.children[0].kind == "NAME" and node.children[0].value in this.function_parameter_types:
+                set expected_types = this.function_parameter_types[node.children[0].value]
+                set argument_index = 0
+                while argument_index < len(expected_types) and argument_index + 1 < len(node.children):
+                    set expected_type = expected_types[argument_index]
+                    set actual_type = this.expression_type(node.children[argument_index + 1])
+                    if expected_type != "unknown" and actual_type != "unknown" and expected_type != actual_type:
+                        if this.types.compatible(expected_type, actual_type) == false:
+                            this.errors.append("Argument " + str(argument_index + 1) + " to function '" + node.children[0].value + "' must be " + expected_type + " at line " + str(node.line))
+                    set argument_index = argument_index + 1
+            if node.children[0].kind == "NAME" and node.children[0].value == "vector":
+                return "vector"
+            if node.children[0].kind == "NAME" and node.children[0].value == "matrix":
+                return "matrix"
+            if node.children[0].kind == "NAME" and node.children[0].value == "buffer":
+                return "buffer"
+            if node.children[0].kind == "NAME" and (node.children[0].value == "buffer_append" or node.children[0].value == "buffer_slice" or node.children[0].value == "buffer_xor"):
+                return "buffer"
+            if node.children[0].kind == "NAME" and node.children[0].value == "buffer_equal":
+                return "boolean"
+            if node.children[0].kind == "NAME" and node.children[0].value == "complex":
+                return "complex"
+            if node.children[0].kind == "NAME" and node.children[0].value == "print":
+                return "null"
+            if node.children[0].kind == "NAME" and node.children[0].value in this.function_return_types:
+                return this.function_return_types[node.children[0].value]
+            return "unknown"
+        if node.kind == "MEMBER":
+            set member_base_type = this.expression_type(node.children[0])
+            if len(node.children) > 0 and node.children[0].kind == "NAME" and member_base_type in this.interface_names:
+                set interface_member_key = member_base_type + "." + node.value
+                if interface_member_key in this.interface_methods:
+                    return this.interface_methods[interface_member_key].type_name
+            return "unknown"
+        if node.kind == "INDEX":
+            set collection_type = this.expression_type(node.children[0])
+            set index_type = this.expression_type(node.children[1])
+            if collection_type != "array" and collection_type != "text" and collection_type != "buffer" and collection_type != "vector" and collection_type != "matrix" and collection_type != "unknown":
+                this.errors.append("Indexing requires an array, text, buffer, vector or matrix value at line " + str(node.line))
+            if index_type != "number" and index_type != "real" and index_type != "unknown":
+                this.errors.append("Index must be numeric at line " + str(node.line))
+            if collection_type == "buffer":
+                return "number"
+            if collection_type == "vector":
+                return "real"
+            if collection_type == "matrix":
+                return "vector"
+            return "unknown"
+        return "unknown"
+
+    method infer_return_expression_type(node):
+        if node.kind == "NUMBER":
+            if node.value.find(".") >= 0:
+                return "real"
+            return "number"
+        if node.kind == "STRING":
+            return "text"
+        if node.kind == "BOOLEAN":
+            return "boolean"
+        if node.kind == "ARRAY":
+            return "array"
+        if node.kind == "UNARY":
+            if node.value == "-":
+                return "number"
+            if node.value == "not":
+                return "boolean"
+        if node.kind == "BINARY":
+            if node.value == "==" or node.value == "!=" or node.value == "<" or node.value == ">" or node.value == "<=" or node.value == ">=":
+                return "boolean"
+            set left_type = this.infer_return_expression_type(node.children[0])
+            set right_type = this.infer_return_expression_type(node.children[1])
+            if left_type == "vector" and right_type == "vector":
+                if node.value == "+" or node.value == "-":
+                    return "vector"
+                if node.value == "*":
+                    return "real"
+            if left_type == "matrix" and right_type == "matrix":
+                if node.value == "+" or node.value == "-" or node.value == "*":
+                    return "matrix"
+            if left_type == "matrix" and right_type == "vector" and node.value == "*":
+                return "vector"
+            if left_type == "vector" and this.is_numeric_type(right_type):
+                if node.value == "*" or node.value == "/":
+                    return "vector"
+            if this.is_numeric_type(left_type) and right_type == "vector" and node.value == "*":
+                return "vector"
+            if left_type == "complex" or right_type == "complex":
+                if node.value == "+" or node.value == "-" or node.value == "*" or node.value == "/" or node.value == "^":
+                    return "complex"
+            if left_type == right_type and left_type == "number":
+                return "number"
+            if node.value == "+" and left_type == "text" and right_type == "text":
+                return "text"
+        if node.kind == "INDEX":
+            set base_type = this.infer_return_expression_type(node.children[0])
+            if base_type == "buffer":
+                return "number"
+            if base_type == "vector":
+                return "real"
+            if base_type == "matrix":
+                return "vector"
+        if node.kind == "CALL" and this.namespaced_call_name(node) != "":
+            set dsl_return = this.function_return_types.get(this.namespaced_call_name(node))
+            if dsl_return != None:
+                return dsl_return
+        if node.kind == "CALL" and node.children[0].kind == "NAME":
+            if node.children[0].value == "vector":
+                return "vector"
+            if node.children[0].value == "matrix":
+                return "matrix"
+            if node.children[0].value == "buffer":
+                return "buffer"
+            if node.children[0].value == "buffer_append" or node.children[0].value == "buffer_slice" or node.children[0].value == "buffer_xor":
+                return "buffer"
+            if node.children[0].value == "buffer_equal":
+                return "boolean"
+            if node.children[0].value == "complex":
+                return "complex"
+            if node.children[0].value == "len":
+                return "number"
+            if node.children[0].value == "print":
+                return "null"
+            if node.children[0].value in this.function_return_types:
+                return this.function_return_types[node.children[0].value]
+        return "unknown"
+
+    method collect_function_returns(node, return_types):
+        if node.kind == "FUNCTION" or node.kind == "METHOD":
+            return
+        if node.kind == "RETURN":
+            if len(node.children) > 0:
+                return_types.append(this.infer_return_expression_type(node.children[0]))
+            else:
+                return_types.append("null")
+        for child in node.children:
+            this.collect_function_returns(child, return_types)
+
+    method register_function_return_type(node, full_name):
+        set return_types = []
+        set body = node.children[len(node.children) - 1]
+        this.collect_function_returns(body, return_types)
+        set inferred_type = "null"
+        if len(return_types) > 0:
+            set inferred_type = return_types[0]
+            set i = 1
+            while i < len(return_types):
+                if return_types[i] != inferred_type and return_types[i] != "unknown" and inferred_type != "unknown":
+                    this.errors.append("Function '" + full_name + "' has inconsistent return types at line " + str(node.line))
+                    set inferred_type = "unknown"
+                else:
+                    if return_types[i] == "unknown":
+                        set inferred_type = "unknown"
+                set i = i + 1
+        this.function_return_types[full_name] = inferred_type
+
+    # Register every function before checking bodies so calls may target
+    # functions declared later in the source file (forward references).
+    method register_function(node, full_name):
+        if full_name in this.function_names:
+            this.errors.append("Duplicate function '" + full_name + "' at line " + str(node.line))
+            return
+        this.function_names.append(full_name)
+        this.function_arities[full_name] = len(node.children) - 1
+        set parameter_types = []
+        set parameter_index = 0
+        while parameter_index < len(node.children) - 1:
+            set parameter_type = node.children[parameter_index].type_name
+            if parameter_type != "unknown" and parameter_type != "number" and parameter_type != "integer" and parameter_type != "real" and parameter_type != "text" and parameter_type != "boolean" and parameter_type != "array" and parameter_type != "complex" and parameter_type != "vector" and parameter_type != "matrix" and parameter_type != "buffer" and parameter_type != "object" and parameter_type != "null" and parameter_type not in this.interface_names:
+                this.errors.append("Unknown parameter type '" + parameter_type + "' in function '" + full_name + "' at line " + str(node.children[parameter_index].line))
+            parameter_types.append(parameter_type)
+            set parameter_index = parameter_index + 1
+        this.function_parameter_types[full_name] = parameter_types
+        set declared_return_type = node.type_name
+        if declared_return_type != "unknown" and declared_return_type != "number" and declared_return_type != "integer" and declared_return_type != "real" and declared_return_type != "text" and declared_return_type != "boolean" and declared_return_type != "array" and declared_return_type != "complex" and declared_return_type != "vector" and declared_return_type != "matrix" and declared_return_type != "buffer" and declared_return_type != "object" and declared_return_type != "null" and declared_return_type not in this.interface_names:
+            this.errors.append("Unknown return type '" + declared_return_type + "' in function '" + full_name + "' at line " + str(node.line))
+        this.function_return_types[full_name] = declared_return_type
+
+    method collect_functions_in_namespace(node, namespace_name):
+        if node.kind == "FUNCTION":
+            this.register_function(node, this.qualified_function_name(node.value, namespace_name))
+            return
+        for child in node.children:
+            this.collect_functions_in_namespace(child, namespace_name)
+
+    method collect_functions(node):
+        if node.kind == "NAMESPACE":
+            if node.value in this.namespace_names:
+                this.errors.append("Duplicate namespace '" + node.value + "' at line " + str(node.line))
+            else:
+                this.namespace_names.append(node.value)
+            for child in node.children:
+                this.collect_functions_in_namespace(child, node.value)
+            return
+        if node.kind == "FUNCTION":
+            this.register_function(node, node.value)
+        for child in node.children:
+            this.collect_functions(child)
+
+    method collect_function_return_declarations_in_namespace(node, namespace_name):
+        if node.kind == "FUNCTION":
+            if node.type_name == "unknown":
+                this.register_function_return_type(node, this.qualified_function_name(node.value, namespace_name))
+            return
+        for child in node.children:
+            this.collect_function_return_declarations_in_namespace(child, namespace_name)
+
+    method collect_function_return_declarations(node):
+        if node.kind == "NAMESPACE":
+            for child in node.children:
+                this.collect_function_return_declarations_in_namespace(child, node.value)
+            return
+        if node.kind == "FUNCTION":
+            if node.type_name == "unknown":
+                this.register_function_return_type(node, node.value)
+        for child in node.children:
+            this.collect_function_return_declarations(child)
+
+    method verify_node(node):
+        if node.kind == "IMPORT" or node.kind == "INTERFACE":
+            return
+        if node.kind == "CPP_INCLUDE" or node.kind == "CPP_CODE" or node.kind == "CPP_EXPR":
+            if node.value.find("|") >= 0 or node.value.find("\n") >= 0:
+                this.errors.append("C++ embed text must be one line without '|' at line " + str(node.line))
+            return
+        if node.kind == "THROW":
+            if len(node.children) == 0:
+                this.errors.append("throw requires a message expression at line " + str(node.line))
+            else:
+                set thrown_type = this.expression_type(node.children[0])
+                if thrown_type != "text" and thrown_type != "unknown":
+                    this.errors.append("throw message must be text at line " + str(node.line))
+            return
+        if node.kind == "BREAK" or node.kind == "CONTINUE":
+            if this.loop_depth == 0:
+                this.errors.append(node.kind + " outside a loop at line " + str(node.line))
+            return
+        if node.kind == "ASSERT":
+            if len(node.children) == 0:
+                this.errors.append("assert requires a condition expression at line " + str(node.line))
+            else:
+                this.expression_type(node.children[0])
+            return
+        if node.kind == "TRY":
+            if len(node.children) < 2:
+                this.errors.append("try requires a catch block at line " + str(node.line))
+            else:
+                this.symbols.push_scope()
+                this.verify_node(node.children[0])
+                this.symbols.pop_scope()
+                this.symbols.push_scope()
+                if node.value != "":
+                    this.symbols.define(node.value, "text")
+                this.verify_node(node.children[1])
+                this.symbols.pop_scope()
+            return
+        if node.kind == "PROGRAM" or node.kind == "BLOCK" or node.kind == "ENTRY" or node.kind == "NAMESPACE":
+            for child in node.children:
+                this.verify_node(child)
+        else:
+            if node.kind == "DECLARE":
+                set target = node.children[0]
+                if target.kind == "NAME":
+                    if this.symbols.lookup(target.value) != "UNDEFINED":
+                        node.kind = "ASSIGN"
+                        this.verify_node(node)
+                        return
+                    set value_type = "unknown"
+                    if node.type_name in this.interface_names:
+                        set declared_interface = node.type_name
+                        set value_type = declared_interface
+                        set initializer = null
+                        if len(node.children) > 1:
+                            set initializer = node.children[1]
+                        if initializer == null or initializer.kind != "CALL" or len(initializer.children) < 2 or initializer.children[0].kind != "NAME" or initializer.children[0].value != "new" or initializer.children[1].kind != "NAME":
+                            this.errors.append("Interface value '" + target.value + "' requires a new expression at line " + str(node.line))
+                        else:
+                            set concrete_name = initializer.children[1].value
+                            if this.class_interfaces.get(concrete_name) != declared_interface:
+                                this.errors.append("Class '" + concrete_name + "' does not implement '" + declared_interface + "' at line " + str(node.line))
+                    else:
+                        if len(node.children) > 1:
+                            set value_type = this.expression_type(node.children[1])
+                    if this.symbols.define(target.value, value_type) == false:
+                        this.errors.append("Duplicate declaration of '" + target.value + "' at line " + str(node.line))
+                else:
+                    if target.kind == "MEMBER":
+                        if len(node.children) > 1:
+                            this.expression_type(node.children[1])
+                    else:
+                        this.errors.append("Only named variables or object fields can be declared at line " + str(node.line))
+            else:
+                if node.kind == "ASSIGN":
+                    set target = node.children[0]
+                    if node.value == "+=" or node.value == "-=" or node.value == "*=" or node.value == "/=" or node.value == "%=" or node.value == "&=" or node.value == "|=" or node.value == "bxor=" or node.value == "<<=" or node.value == ">>=":
+                        set compound_left_type = this.expression_type(target)
+                        set compound_right_type = this.expression_type(node.children[1])
+                        if compound_left_type != "unknown" and compound_right_type != "unknown" and this.types.compatible(compound_left_type, compound_right_type) == false:
+                            this.errors.append("Compound assignment operand type mismatch at line " + str(node.line))
+                        if node.value == "&=" or node.value == "|=" or node.value == "bxor=" or node.value == "<<=" or node.value == ">>=":
+                            if compound_left_type != "unknown" and compound_right_type != "unknown":
+                                if compound_left_type == "real" or compound_right_type == "real" or compound_left_type == "complex" or compound_right_type == "complex" or this.is_numeric_type(compound_left_type) == false or this.is_numeric_type(compound_right_type) == false:
+                                    this.errors.append("Compound bitwise assignment requires integer operands at line " + str(node.line))
+                    if target.kind == "NAME":
+                        set old_type = this.symbols.lookup(target.value)
+                        if old_type == "UNDEFINED":
+                            this.errors.append("Assignment to undefined name '" + target.value + "' at line " + str(node.line))
+                        set assigned_type = this.expression_type(node.children[1])
+                        if old_type != "unknown" and assigned_type != "unknown" and assigned_type != old_type:
+                            if this.types.compatible(old_type, assigned_type) == false:
+                                this.errors.append("Type mismatch assigning '" + target.value + "' at line " + str(node.line))
+                    else:
+                        if target.kind == "MEMBER":
+                            this.expression_type(node.children[0].children[0])
+                            this.expression_type(node.children[1])
+                        else:
+                            if target.kind == "INDEX":
+                                set collection_type = this.expression_type(target.children[0])
+                                set index_type = this.expression_type(target.children[1])
+                                if collection_type != "array" and collection_type != "buffer" and collection_type != "vector" and collection_type != "matrix" and collection_type != "unknown":
+                                    this.errors.append("Indexed assignment requires an array, buffer, vector or matrix value at line " + str(node.line))
+                                if index_type != "number" and index_type != "real" and index_type != "unknown":
+                                    this.errors.append("Indexed assignment index must be numeric at line " + str(node.line))
+                                if collection_type == "buffer" and node.children[1].kind == "NUMBER":
+                                    if node.children[1].value.find(".") >= 0 or int(node.children[1].value) < 0 or int(node.children[1].value) > 255:
+                                        this.errors.append("Buffer assignment requires an integer byte value from 0 to 255 at line " + str(node.line))
+                                this.expression_type(node.children[1])
+                            else:
+                                this.errors.append("Indexed assignment is parsed but not yet semantically supported at line " + str(node.line))
+                else:
+                    if node.kind == "PRINT" or node.kind == "EXPR_STMT" or node.kind == "RETURN":
+                        if node.kind == "RETURN" and this.function_depth == 0:
+                            this.errors.append("Return statement is only valid inside a function or method at line " + str(node.line))
+                        if node.kind == "RETURN" and len(this.current_function_return_types) > 0:
+                            set expected_ret_type = this.current_function_return_types[len(this.current_function_return_types) - 1]
+                            set current_fn_name = this.current_function_names[len(this.current_function_names) - 1]
+                            if len(node.children) > 0:
+                                set actual_ret_type = this.expression_type(node.children[0])
+                                if expected_ret_type != "unknown" and actual_ret_type != "unknown" and expected_ret_type != actual_ret_type:
+                                    if this.types.compatible(expected_ret_type, actual_ret_type) == false:
+                                        this.errors.append("Return type mismatch in function '" + current_fn_name + "': expected " + expected_ret_type + ", found " + actual_ret_type + " at line " + str(node.line))
+                            else:
+                                if expected_ret_type != "unknown" and expected_ret_type != "null":
+                                    this.errors.append("Return type mismatch in function '" + current_fn_name + "': expected " + expected_ret_type + ", found null at line " + str(node.line))
+                        else:
+                            if len(node.children) > 0:
+                                this.expression_type(node.children[0])
+                    else:
+                        if node.kind == "IF" or node.kind == "WHILE":
+                            set condition_type = this.expression_type(node.children[0])
+                            if condition_type != "boolean" and condition_type != "unknown":
+                                this.errors.append("Condition must be boolean at line " + str(node.line))
+                            this.symbols.push_scope()
+                            if node.kind == "WHILE":
+                                this.loop_depth = this.loop_depth + 1
+                            this.verify_node(node.children[1])
+                            if node.kind == "WHILE":
+                                this.loop_depth = this.loop_depth - 1
+                            this.symbols.pop_scope()
+                            if node.kind == "IF" and len(node.children) > 2:
+                                this.symbols.push_scope()
+                                this.verify_node(node.children[2])
+                                this.symbols.pop_scope()
+                        else:
+                            if node.kind == "FUNCTION" or node.kind == "METHOD":
+                                this.symbols.push_scope()
+                                this.function_depth = this.function_depth + 1
+                                this.current_function_return_types.append(node.type_name)
+                                this.current_function_names.append(node.value)
+                                if node.kind == "METHOD":
+                                    set ignored_this = this.symbols.define("this", "object")
+                                set body = node.children[len(node.children) - 1]
+                                set i = 0
+                                while i < len(node.children) - 1:
+                                    if this.symbols.define(node.children[i].value, node.children[i].type_name) == false:
+                                        this.errors.append("Duplicate parameter '" + node.children[i].value + "' in function '" + node.value + "' at line " + str(node.children[i].line))
+                                    set i = i + 1
+                                this.verify_node(body)
+                                this.current_function_names.pop()
+                                this.current_function_return_types.pop()
+                                this.function_depth = this.function_depth - 1
+                                this.symbols.pop_scope()
+                            else:
+                                if node.kind == "CLASS":
+                                    set class_parts = node.value
+                                    set class_name = class_parts
+                                    set implemented_interface = ""
+                                    set interface_marker = class_parts.find("::")
+                                    if interface_marker >= 0:
+                                        set class_name = class_parts[0:interface_marker]
+                                        set implemented_interface = class_parts[interface_marker + 2:len(class_parts)]
+                                        this.verify_interface_implementation(node, class_name, implemented_interface)
+                                    this.symbols.push_scope()
+                                    this.verify_node(node.children[0])
+                                    this.symbols.pop_scope()
+                                else:
+                                    if node.kind == "FOR":
+                                        this.symbols.push_scope()
+                                        set range_body_index = 2
+                                        if node.type_name == "range":
+                                            if len(node.children) < 3:
+                                                this.errors.append("range for-loop requires a start and end at line " + str(node.line))
+                                            else:
+                                                set start_type = this.expression_type(node.children[0])
+                                                set end_type = this.expression_type(node.children[1])
+                                                if start_type != "number" and start_type != "unknown":
+                                                    this.errors.append("range for-loop start must be numeric at line " + str(node.line))
+                                                if end_type != "number" and end_type != "unknown":
+                                                    this.errors.append("range for-loop end must be numeric at line " + str(node.line))
+                                                if len(node.children) >= 4:
+                                                    set range_body_index = 3
+                                                    set step_type = this.expression_type(node.children[2])
+                                                    if step_type != "number" and step_type != "unknown" and step_type != "inferred":
+                                                        this.errors.append("range for-loop step must be numeric at line " + str(node.line))
+                                                    if node.children[2].kind == "NUMBER" and float(node.children[2].value) == 0.0:
+                                                        this.errors.append("range for-loop step cannot be zero at line " + str(node.line))
+                                            this.symbols.define(node.value, "number")
+                                        else:
+                                            set iterable_type = this.expression_type(node.children[0])
+                                            if iterable_type != "array" and iterable_type != "text" and iterable_type != "buffer" and iterable_type != "vector" and iterable_type != "matrix" and iterable_type != "unknown":
+                                                this.errors.append("for-loop requires an array, text, buffer, vector or matrix value at line " + str(node.line))
+                                            if iterable_type == "buffer":
+                                                this.symbols.define(node.value, "number")
+                                            else:
+                                                if iterable_type == "vector":
+                                                    this.symbols.define(node.value, "real")
+                                                else:
+                                                    if iterable_type == "matrix":
+                                                        this.symbols.define(node.value, "vector")
+                                                    else:
+                                                        this.symbols.define(node.value, "unknown")
+                                        this.loop_depth = this.loop_depth + 1
+                                        if node.type_name == "range":
+                                            this.verify_node(node.children[range_body_index])
+                                        else:
+                                            this.verify_node(node.children[1])
+                                        this.loop_depth = this.loop_depth - 1
+                                        this.symbols.pop_scope()
+                                    else:
+                                        if node.kind == "REPEAT":
+                                            set repeat_type = this.expression_type(node.children[0])
+                                            if repeat_type != "number" and repeat_type != "unknown":
+                                                this.errors.append("repeat count must be numeric at line " + str(node.line))
+                                            this.symbols.push_scope()
+                                            this.loop_depth = this.loop_depth + 1
+                                            this.verify_node(node.children[1])
+                                            this.loop_depth = this.loop_depth - 1
+                                            this.symbols.pop_scope()
+                                        else:
+                                            if node.kind == "ERROR":
+                                                this.errors.append("Invalid syntax node at line " + str(node.line))
+
+    method verify():
+        if len(this.ast.children) == 0:
+            this.errors.append("Program is empty")
+        else:
+            this.collect_interfaces(this.ast)
+            this.collect_functions(this.ast)
+            this.collect_function_return_declarations(this.ast)
+            this.verify_node(this.ast)
+        return len(this.errors) == 0

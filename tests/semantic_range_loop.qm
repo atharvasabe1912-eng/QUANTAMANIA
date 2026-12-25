@@ -1,0 +1,36 @@
+# v0.80 semantic regression: numeric range loop validation
+set valid_source = "aim to main:\n    set total = 0\n    for i in 1 to 3:\n        set total = total + i"
+
+aim to main:
+    set valid_lexer = QuantamaniaLexer(valid_source)
+    set valid_parser = QuantamaniaParser(valid_lexer.scan())
+    set valid_tree = valid_parser.parse()
+    set valid_semantic = QuantamaniaSemantic(valid_tree)
+    if len(valid_parser.errors) == 0 and valid_semantic.verify():
+        do print "PASS range loop accepted"
+    else:
+        do print "FAIL range loop accepted"
+        for error in valid_parser.errors:
+            do print error
+        for error in valid_semantic.errors:
+            do print error
+
+    set bad_start_source = "aim to main:\n    for i in \"x\" to 3:\n        do print i"
+    set bad_start_lexer = QuantamaniaLexer(bad_start_source)
+    set bad_start_parser = QuantamaniaParser(bad_start_lexer.scan())
+    set bad_start_tree = bad_start_parser.parse()
+    set bad_start_semantic = QuantamaniaSemantic(bad_start_tree)
+    if len(bad_start_parser.errors) == 0 and bad_start_semantic.verify() == false and len(bad_start_semantic.errors) > 0:
+        do print "PASS non-numeric range start rejected"
+    else:
+        do print "FAIL non-numeric range start rejected"
+
+    set bad_end_source = "aim to main:\n    for i in 1 to \"x\":\n        do print i"
+    set bad_end_lexer = QuantamaniaLexer(bad_end_source)
+    set bad_end_parser = QuantamaniaParser(bad_end_lexer.scan())
+    set bad_end_tree = bad_end_parser.parse()
+    set bad_end_semantic = QuantamaniaSemantic(bad_end_tree)
+    if len(bad_end_parser.errors) == 0 and bad_end_semantic.verify() == false and len(bad_end_semantic.errors) > 0:
+        do print "PASS non-numeric range end rejected"
+    else:
+        do print "FAIL non-numeric range end rejected"

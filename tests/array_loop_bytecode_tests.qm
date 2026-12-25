@@ -1,0 +1,98 @@
+# Bytecode regression tests for array literals, indexing and iteration loops
+aim to main:
+    set source = "aim to main:\n    set values = [2, 4, 6]\n    set total = 0\n    for value in values:\n        repeat 2 times:\n            set total = total + value\n    set chars = \"ab\"\n    set joined = \"\"\n    for character in chars:\n        set joined = joined + character\n    do print total\n    do print values[1]\n    do print values[-1]\n    do print len(values)\n    do print joined"
+    set source_lexer = QuantamaniaLexer(source)
+    set source_parser = QuantamaniaParser(source_lexer.scan())
+    set source_ast = source_parser.parse()
+    set source_semantic = QuantamaniaSemantic(source_ast)
+    set source_valid = source_semantic.verify()
+    set source_generator = QuantamaniaCodeGenerator()
+    set source_code = source_generator.generate(source_ast)
+    set source_machine = QuantamaniaVM(source_code)
+    if source_valid and len(source_parser.errors) == 0 and len(source_semantic.errors) == 0 and len(source_generator.errors) == 0 and source_machine.execute() == 0 and source_machine.memory["total"] == 24:
+        do print "PASS array literal, index, len, nested for/repeat bytecode"
+    else:
+        do print "FAIL array literal, index, len, nested for/repeat bytecode"
+        for error in source_parser.errors:
+            do print error
+        for error in source_semantic.errors:
+            do print error
+        for error in source_generator.errors:
+            do print error
+        for error in source_machine.errors:
+            do print error
+
+    set function_source = "function sum_values(items):\n    set total = 0\n    for item in items:\n        set total = total + item\n    return total\naim to main:\n    set answer = sum_values([1, 2, 3, 4])\n    do print answer"
+    set function_lexer = QuantamaniaLexer(function_source)
+    set function_parser = QuantamaniaParser(function_lexer.scan())
+    set function_ast = function_parser.parse()
+    set function_semantic = QuantamaniaSemantic(function_ast)
+    set function_valid = function_semantic.verify()
+    set function_generator = QuantamaniaCodeGenerator()
+    set function_code = function_generator.generate(function_ast)
+    set function_machine = QuantamaniaVM(function_code)
+    if function_valid and len(function_parser.errors) == 0 and len(function_generator.errors) == 0 and function_machine.execute() == 0 and function_machine.memory["answer"] == 10:
+        do print "PASS array iteration inside function frame"
+    else:
+        do print "FAIL array iteration inside function frame"
+        for error in function_parser.errors:
+            do print error
+        for error in function_semantic.errors:
+            do print error
+        for error in function_generator.errors:
+            do print error
+        for error in function_machine.errors:
+            do print error
+
+    set empty_source = "aim to main:\n    set total = 0\n    for value in []:\n        set total = total + 1\n    repeat 0 times:\n        set total = 99"
+    set empty_lexer = QuantamaniaLexer(empty_source)
+    set empty_parser = QuantamaniaParser(empty_lexer.scan())
+    set empty_ast = empty_parser.parse()
+    set empty_semantic = QuantamaniaSemantic(empty_ast)
+    set empty_valid = empty_semantic.verify()
+    set empty_generator = QuantamaniaCodeGenerator()
+    set empty_code = empty_generator.generate(empty_ast)
+    set empty_machine = QuantamaniaVM(empty_code)
+    if empty_valid and len(empty_generator.errors) == 0 and empty_machine.execute() == 0 and empty_machine.memory["total"] == 0:
+        do print "PASS empty arrays and zero repeat count"
+    else:
+        do print "FAIL empty arrays and zero repeat count"
+
+    set bounds_source = "aim to main:\n    set values = [1]\n    do print values[4]"
+    set bounds_lexer = QuantamaniaLexer(bounds_source)
+    set bounds_parser = QuantamaniaParser(bounds_lexer.scan())
+    set bounds_ast = bounds_parser.parse()
+    set bounds_semantic = QuantamaniaSemantic(bounds_ast)
+    set bounds_valid = bounds_semantic.verify()
+    set bounds_generator = QuantamaniaCodeGenerator()
+    set bounds_code = bounds_generator.generate(bounds_ast)
+    set bounds_machine = QuantamaniaVM(bounds_code)
+    if bounds_valid and len(bounds_generator.errors) == 0 and bounds_machine.execute() == 1 and len(bounds_machine.errors) > 0:
+        do print "PASS array bounds runtime diagnostic"
+    else:
+        do print "FAIL array bounds runtime diagnostic"
+
+
+    set repeat_error_source = "function repeat_bad(count):\n    repeat count times:\n        do print 1\naim to main:\n    do repeat_bad(1.5)"
+    set repeat_error_lexer = QuantamaniaLexer(repeat_error_source)
+    set repeat_error_parser = QuantamaniaParser(repeat_error_lexer.scan())
+    set repeat_error_ast = repeat_error_parser.parse()
+    set repeat_error_semantic = QuantamaniaSemantic(repeat_error_ast)
+    set repeat_error_valid = repeat_error_semantic.verify()
+    set repeat_error_generator = QuantamaniaCodeGenerator()
+    set repeat_error_code = repeat_error_generator.generate(repeat_error_ast)
+    set repeat_error_machine = QuantamaniaVM(repeat_error_code)
+    if repeat_error_valid and len(repeat_error_generator.errors) == 0 and repeat_error_machine.execute() == 1 and len(repeat_error_machine.errors) > 0:
+        do print "PASS non-integer repeat runtime diagnostic"
+    else:
+        do print "FAIL non-integer repeat runtime diagnostic"
+
+    set invalid_source = "aim to main:\n    set amount = 5\n    for item in amount:\n        do print item"
+    set invalid_lexer = QuantamaniaLexer(invalid_source)
+    set invalid_parser = QuantamaniaParser(invalid_lexer.scan())
+    set invalid_ast = invalid_parser.parse()
+    set invalid_semantic = QuantamaniaSemantic(invalid_ast)
+    if invalid_semantic.verify() == false and len(invalid_semantic.errors) > 0:
+        do print "PASS semantic rejection of non-iterable for-loop value"
+    else:
+        do print "FAIL semantic rejection of non-iterable for-loop value"

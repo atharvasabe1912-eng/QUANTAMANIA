@@ -1,0 +1,251 @@
+# Collection helpers (v0.41+v0.46): dense numeric container utilities.
+namespace collections:
+    function count(items: vector) -> number:
+        return len(items)
+
+    function sum(items: vector) -> real:
+        set total = 0.0
+        for value in items:
+            total = total + value
+        return total
+
+    function mean(items: vector) -> real:
+        if len(items) == 0:
+            return 0.0
+        return collections.sum(items) / len(items)
+
+    function max(items: vector) -> real:
+        if len(items) == 0:
+            return 0.0
+        set best = items[0]
+        for value in items:
+            if value > best:
+                best = value
+        return best
+
+    function min(items: vector) -> real:
+        if len(items) == 0:
+            return 0.0
+        set best = items[0]
+        for value in items:
+            if value < best:
+                best = value
+        return best
+
+    function contains(items: vector, target: real) -> boolean:
+        for value in items:
+            if value == target:
+                return true
+        return false
+
+    function dot(a: vector, b: vector) -> real:
+        return a * b
+
+    function row_sum(values: vector) -> real:
+        set total = 0.0
+        for value in values:
+            total = total + value
+        return total
+
+    function trace(values: matrix) -> real:
+        set total = 0.0
+        set index = 0
+        while index < len(values):
+            total = total + values[index][index]
+            index = index + 1
+        return total
+
+    function matrix_rows(values: matrix) -> number:
+        return len(values)
+
+    function sum_squares(items: vector) -> real:
+        set total = 0.0
+        for value in items:
+            total = total + value * value
+        return total
+
+    function all_non_negative(items: vector) -> boolean:
+        for value in items:
+            if value < 0.0:
+                return false
+        return true
+
+    function product(items: vector) -> real:
+        if len(items) == 0:
+            return 1.0
+        set total = 1.0
+        for value in items:
+            total = total * value
+        return total
+
+    function index_of(items: vector, target: real) -> number:
+        set index = 0
+        while index < len(items):
+            if items[index] == target:
+                return index
+            index = index + 1
+        return -1
+
+    function count_value(items: vector, target: real) -> number:
+        set count = 0
+        for value in items:
+            if value == target:
+                count = count + 1
+        return count
+
+    function has_negative(items: vector) -> boolean:
+        for value in items:
+            if value < 0.0:
+                return true
+        return false
+
+    function is_empty(items: vector) -> boolean:
+        return len(items) == 0
+
+    function first_or_zero(items: vector) -> real:
+        if len(items) == 0:
+            return 0.0
+        else:
+            return items[0]
+
+    function last_or_zero(items: vector) -> real:
+        if len(items) == 0:
+            return 0.0
+        else:
+            return items[len(items) - 1]
+
+    function min_index(items: vector) -> number:
+        if len(items) == 0:
+            return -1
+        set best_index = 0
+        set best_value = items[0]
+        set index = 1
+        while index < len(items):
+            if items[index] < best_value:
+                best_value = items[index]
+                best_index = index
+            index = index + 1
+        return best_index
+
+    function max_index(items: vector) -> number:
+        if len(items) == 0:
+            return -1
+        set best_index = 0
+        set best_value = items[0]
+        set index = 1
+        while index < len(items):
+            if items[index] > best_value:
+                best_value = items[index]
+                best_index = index
+            index = index + 1
+        return best_index
+
+    function all_equal(items: vector) -> boolean:
+        if len(items) == 0:
+            return true
+        set first = items[0]
+        for value in items:
+            if value != first:
+                return false
+        return true
+
+    function any_zero(items: vector) -> boolean:
+        for value in items:
+            if value == 0.0:
+                return true
+        return false
+
+    function sum_abs(items: vector) -> real:
+        set total = 0.0
+        for value in items:
+            total = total + math.abs(value)
+        return total
+
+    function mean_abs(items: vector) -> real:
+        if len(items) == 0:
+            return 0.0
+        return collections.sum_abs(items) / len(items)
+
+    function count_nonzero(items: vector) -> number:
+        set count = 0
+        for value in items:
+            if value != 0.0:
+                count = count + 1
+        return count
+
+    function count_positive(items: vector) -> number:
+        set count = 0
+        for value in items:
+            if value > 0.0:
+                count = count + 1
+        return count
+
+    function all_positive(items: vector) -> boolean:
+        for value in items:
+            if value <= 0.0:
+                return false
+        return true
+
+    function none_zero(items: vector) -> boolean:
+        for value in items:
+            if value == 0.0:
+                return false
+        return true
+
+    function count_negative(items: vector) -> number:
+        set count = 0
+        for value in items:
+            if value < 0.0:
+                count = count + 1
+        return count
+
+    function count_zero(items: vector) -> number:
+        set count = 0
+        for value in items:
+            if value == 0.0:
+                count = count + 1
+        return count
+
+    function any_negative(items: vector) -> boolean:
+        for value in items:
+            if value < 0.0:
+                return true
+        return false
+
+    function all_negative(items: vector) -> boolean:
+        for value in items:
+            if value >= 0.0:
+                return false
+        return true
+
+    function any_positive(items: vector) -> boolean:
+        for value in items:
+            if value > 0.0:
+                return true
+        return false
+
+    function has_zero(items: vector) -> boolean:
+        for value in items:
+            if value == 0.0:
+                return true
+        return false
+
+    function count_above(items: vector, threshold: real) -> number:
+        set count = 0
+        for value in items:
+            if value > threshold:
+                count = count + 1
+        return count
+
+    function count_below(items: vector, threshold: real) -> number:
+        set count = 0
+        for value in items:
+            if value < threshold:
+                count = count + 1
+        return count
+
+    function clamp_value(x: real, lo: real, hi: real) -> real:
+        return math.clamp(x, lo, hi)
+
+function collection_count(items: vector) -> number:
+    return len(items)

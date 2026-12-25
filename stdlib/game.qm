@@ -1,0 +1,268 @@
+# Quantamania standard game helper library (v0.33+v0.46)
+namespace game:
+    function clamp01(x: real) -> real:
+        return math.clamp(x, 0.0, 1.0)
+
+    function distance(a: vector, b: vector) -> real:
+        return math.norm(a - b)
+
+    function distance_sq(a: vector, b: vector) -> real:
+        set diff = a - b
+        return diff * diff
+
+    function move_toward(current: vector, target: vector, amount: real) -> vector:
+        return vfx.mix(current, target, game.clamp01(amount))
+
+    function health_after(health: real, damage: real) -> real:
+        return math.clamp(health - damage, 0.0, health)
+
+    function deterministic_spawn(index: real) -> real:
+        return vfx.value_noise(index * 7.0)
+
+    function lerp(a: real, b: real, t: real) -> real:
+        return math.lerp(a, b, game.clamp01(t))
+
+    function in_range(value: real, minimum: real, maximum: real) -> boolean:
+        if value < minimum:
+            return false
+        else:
+            if value > maximum:
+                return false
+            else:
+                return true
+
+    function damage_multiplier(armor: real) -> real:
+        return 1.0 / (1.0 + math.abs(armor))
+
+    function cooldown_remaining(current: real, delta: real) -> real:
+        set next = current - delta
+        if next < 0.0:
+            return 0.0
+        else:
+            return next
+
+    function aabb_overlap(min1: real, max1: real, min2: real, max2: real) -> boolean:
+        if max1 < min2:
+            return false
+        else:
+            if max2 < min1:
+                return false
+            else:
+                return true
+
+    function apply_damage(health: real, damage: real) -> real:
+        return game.health_after(health, damage)
+
+    function step_toward_scalar(current: real, target: real, step: real) -> real:
+        if current < target:
+            set next = current + step
+            if next > target:
+                return target
+            else:
+                return next
+        else:
+            if current > target:
+                set next = current - step
+                if next < target:
+                    return target
+                else:
+                    return next
+            else:
+                return target
+
+    function is_alive(health: real) -> boolean:
+        return health > 0.0
+
+    function distance_1d(a: real, b: real) -> real:
+        set diff = a - b
+        if diff < 0.0:
+            return -diff
+        else:
+            return diff
+
+    function is_dead(health: real) -> boolean:
+        if health <= 0.0:
+            return true
+        else:
+            return false
+
+    function clamp_speed(speed: real, max_speed: real) -> real:
+        set m = math.abs(max_speed)
+        return math.clamp(speed, -m, m)
+
+    function score_after(score: number, delta: number) -> number:
+        set next = score + delta
+        if next < 0:
+            return 0
+        else:
+            return next
+
+    function xp_remaining(current_xp: number, target_xp: number) -> number:
+        set remaining = target_xp - current_xp
+        if remaining < 0:
+            return 0
+        else:
+            return remaining
+
+    function level_from_xp(xp: number, xp_per_level: number) -> number:
+        if xp_per_level <= 0:
+            return 0
+        return xp / xp_per_level
+
+    function progress(current: real, total: real) -> real:
+        if total == 0.0:
+            return 0.0
+        else:
+            return current / total
+
+    function heal(health: real, amount: real, max_health: real) -> real:
+        set next = health + amount
+        return math.clamp(next, 0.0, max_health)
+
+    function direction_sign(value: real) -> real:
+        if value < 0.0:
+            return -1.0
+        else:
+            if value > 0.0:
+                return 1.0
+            else:
+                return 0.0
+
+    function clamp_health(health: real, max_health: real) -> real:
+        return math.clamp(health, 0.0, max_health)
+
+    function reset_cooldown() -> real:
+        return 0.0
+
+    function is_critical(chance: real, threshold: real) -> boolean:
+        return chance >= threshold
+
+    function xp_progress(current_xp: number, target_xp: number) -> real:
+        if target_xp <= 0:
+            return 0.0
+        return (current_xp * 1.0) / target_xp
+
+    function level_up(xp: number, xp_per_level: number) -> boolean:
+        if xp_per_level <= 0:
+            return false
+        return xp >= xp_per_level
+
+    function xp_to_next(xp: number, xp_per_level: number) -> number:
+        if xp_per_level <= 0:
+            return 0
+        set remainder = xp % xp_per_level
+        if remainder == 0:
+            return 0
+        else:
+            return xp_per_level - remainder
+
+    function damage_after_armor(damage: real, armor: real) -> real:
+        set remaining = damage - armor
+        if remaining < 0.0:
+            return 0.0
+        else:
+            return remaining
+
+    function heal_clamped(current: number, maximum: number, amount: number) -> number:
+        set next = current + amount
+        if next > maximum:
+            return maximum
+        else:
+            if next < 0:
+                return 0
+            else:
+                return next
+
+    function shield_after_hit(shield: number, damage: number) -> number:
+        set remaining = shield - damage
+        if remaining < 0:
+            return 0
+        else:
+            return remaining
+
+    function mana_after_cast(mana: number, cost: number) -> number:
+        set remaining = mana - cost
+        if remaining < 0:
+            return 0
+        else:
+            return remaining
+
+    function cooldown_ready(elapsed: real, cooldown: real) -> boolean:
+        return elapsed >= cooldown
+
+    function has_mana(mana: number, cost: number) -> boolean:
+        return mana >= cost
+
+    function can_afford(gold: number, cost: number) -> boolean:
+        return gold >= cost
+
+    function accelerate(velocity: vector, acceleration: vector, delta: real) -> vector:
+        return velocity + acceleration * delta
+
+    function velocity_after_drag(velocity: vector, drag: real, delta: real) -> vector:
+        set factor = math.clamp(1.0 - math.abs(drag) * delta, 0.0, 1.0)
+        return velocity * factor
+
+    function speed_after_friction(speed: real, friction: real, delta: real) -> real:
+        set factor = math.clamp(1.0 - math.abs(friction) * delta, 0.0, 1.0)
+        return speed * factor
+
+    function point_in_circle(px: real, py: real, cx: real, cy: real, radius: real) -> boolean:
+        set dx = px - cx
+        set dy = py - cy
+        return dx * dx + dy * dy <= radius * radius
+
+    function circle_overlap(ax: real, ay: real, ar: real, bx: real, by: real, br: real) -> boolean:
+        set dx = ax - bx
+        set dy = ay - by
+        set reach = ar + br
+        return dx * dx + dy * dy <= reach * reach
+
+    function rect_contains(px: real, py: real, min_x: real, min_y: real, max_x: real, max_y: real) -> boolean:
+        if px < min_x:
+            return false
+        else:
+            if px > max_x:
+                return false
+            else:
+                if py < min_y:
+                    return false
+                else:
+                    if py > max_y:
+                        return false
+                    else:
+                        return true
+
+    function direction1d(current: real, target: real) -> number:
+        if target > current:
+            return 1
+        if target < current:
+            return -1
+        return 0
+
+    function manhattan_distance2d(ax: real, ay: real, bx: real, by: real) -> real:
+        set dx = ax - bx
+        set dy = ay - by
+        if dx < 0.0:
+            dx = -dx
+        if dy < 0.0:
+            dy = -dy
+        return dx + dy
+
+    function chebyshev_distance2d(ax: real, ay: real, bx: real, by: real) -> real:
+        set dx = ax - bx
+        set dy = ay - by
+        if dx < 0.0:
+            dx = -dx
+        if dy < 0.0:
+            dy = -dy
+        if dx > dy:
+            return dx
+        else:
+            return dy
+
+    function within_tolerance(a: real, b: real, tolerance: real) -> boolean:
+        set diff = a - b
+        if diff < 0.0:
+            diff = -diff
+        return diff <= tolerance

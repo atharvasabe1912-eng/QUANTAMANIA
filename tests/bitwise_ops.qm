@@ -1,0 +1,14 @@
+# v0.112 regression: integer bitwise operators and integer shift semantics.
+aim to main:
+    set a = 12
+    set b = 10
+    do print a & b
+    do print a | b
+    do print a << 2
+    do print a >> 2
+    do print ~a
+    do print 1 + 2 << 2
+    do print 6 & 3 == 2
+    set mask = 240
+    set low = 15
+    do print (mask & low) | 1

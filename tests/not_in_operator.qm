@@ -1,0 +1,14 @@
+# v0.102 user-language regression: negated membership operator.
+aim to main:
+    if 9 not in [1, 2, 3]:
+        do print "array-ok"
+    if 2 not in [1, 2, 3]:
+        do print "bad-array"
+    else:
+        do print "array-negative-ok"
+    if "xyz" not in "quantummania":
+        do print "text-ok"
+    if "man" not in "quantummania":
+        do print "bad-text"
+    else:
+        do print "text-negative-ok"

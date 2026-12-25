@@ -1,0 +1,84 @@
+# Quantamania compiler frontend driver
+# The bootstrap exposes read_text(path) only as temporary host infrastructure.
+class CompilerFrontend:
+    init():
+        set this.last_errors = []
+
+    method inspect(source_text):
+        set lexer = QuantamaniaLexer(source_text)
+        set tokens = lexer.scan()
+        set parser = QuantamaniaParser(tokens)
+        set tree = parser.parse()
+        set semantic = QuantamaniaSemantic(tree)
+        set valid = semantic.verify()
+        set lowerer = QuantamaniaQIRLowerer()
+        set qir = lowerer.lower(tree)
+        set qir_optimizer = QuantamaniaQIROptimizer()
+        set qir = qir_optimizer.optimize(qir)
+        for error in lowerer.errors:
+            do print error
+        set this.last_errors = []
+        for error in parser.errors:
+            this.last_errors.append(error)
+            do print error
+        for error in semantic.errors:
+            this.last_errors.append(error)
+            do print error
+        for error in lowerer.errors:
+            this.last_errors.append(error)
+            do print error
+        for error in qir_optimizer.errors:
+            this.last_errors.append(error)
+            do print error
+        if valid and len(this.last_errors) == 0:
+            do print "Frontend completed: AST, semantic checks, and QIR lowering completed (" + str(qir.count()) + " QIR records)."
+        return valid and len(this.last_errors) == 0
+
+    method compile_and_run(source_text):
+        set lexer = QuantamaniaLexer(source_text)
+        set tokens = lexer.scan()
+        set parser = QuantamaniaParser(tokens)
+        set tree = parser.parse()
+        set semantic = QuantamaniaSemantic(tree)
+        set valid = semantic.verify()
+        set lowerer = QuantamaniaQIRLowerer()
+        set qir = lowerer.lower(tree)
+        set qir_optimizer = QuantamaniaQIROptimizer()
+        set qir = qir_optimizer.optimize(qir)
+        set this.last_errors = []
+        for error in parser.errors:
+            this.last_errors.append(error)
+            do print error
+        for error in semantic.errors:
+            this.last_errors.append(error)
+            do print error
+        for error in lowerer.errors:
+            this.last_errors.append(error)
+            do print error
+        for error in qir_optimizer.errors:
+            this.last_errors.append(error)
+            do print error
+        if valid and len(this.last_errors) == 0:
+            set generator = QuantamaniaQIRBytecodeGenerator()
+            set instructions = generator.generate(qir)
+            for error in generator.errors:
+                this.last_errors.append(error)
+                do print error
+            if len(generator.errors) == 0 and len(this.last_errors) == 0:
+                set machine = QuantamaniaVM(instructions)
+                set result = machine.execute()
+                for error in machine.errors:
+                    do print error
+                return result == 0
+        return false
+
+aim to main:
+    do print "Quantamania Phase 1 frontend"
+    set source = read_text("examples/sum_numbers.qm")
+    set compiler = CompilerFrontend()
+    compiler.inspect(source)
+    do print "Bytecode execution check:"
+    set executable_source = "aim to main:\n    set answer = 20 + 22\n    do print answer"
+    compiler.compile_and_run(executable_source)
+    set mutation_source = "aim to main:\n    set values = [1, 2]\n    values[0] = 41\n    do print values[0]"
+    compiler.compile_and_run(mutation_source)

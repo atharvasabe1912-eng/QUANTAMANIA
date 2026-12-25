@@ -1,0 +1,238 @@
+# Security helpers (v0.40+v0.46). Arithmetic/buffer utilities, not a cryptography library.
+namespace security:
+    function xor_mask(left: buffer, right: buffer) -> buffer:
+        return buffer_xor(left, right)
+
+    function byte_sum(bytes: buffer) -> number:
+        set total = 0
+        for value in bytes:
+            total = total + value
+        return total
+
+    function in_byte_range(value: number) -> boolean:
+        if value < 0:
+            return false
+        else:
+            if value > 255:
+                return false
+            else:
+                return true
+
+    function constant_time_byte_equal(left: buffer, right: buffer) -> boolean:
+        return buffer_equal(left, right)
+
+    function checksum(bytes: buffer) -> number:
+        return security.byte_sum(bytes) % 256
+
+    function all_zero(bytes: buffer) -> boolean:
+        for value in bytes:
+            if value != 0:
+                return false
+        return true
+
+    function clamp_byte(value: number) -> number:
+        if value < 0:
+            return 0
+        else:
+            if value > 255:
+                return 255
+            else:
+                return value
+
+    function parity_even_byte(value: number) -> boolean:
+        set remaining = value
+        set parity = 0
+        while remaining >= 2:
+            remaining = remaining - 2
+        if remaining == 1:
+            parity = 1
+        return parity == 0
+
+    function mask_low_nibble(value: number) -> number:
+        return value % 16
+
+    function mask_high_nibble(value: number) -> number:
+        return value - (value % 16)
+
+    function is_all_ones_byte(value: number) -> boolean:
+        return value == 255
+
+    function is_zero_byte(value: number) -> boolean:
+        return value == 0
+
+    function clamp_to_mask(value: number, mask: number) -> number:
+        if value < 0:
+            return 0
+        else:
+            if value > mask:
+                return mask
+            else:
+                return value
+
+    function byte_in_range(value: number) -> boolean:
+        return security.in_byte_range(value)
+
+    function checksum16_sum(bytes: buffer) -> number:
+        set total = 0
+        for value in bytes:
+            total = total + value
+        return total % 65536
+
+    function is_printable_ascii(value: number) -> boolean:
+        if value < 32:
+            return false
+        else:
+            if value > 126:
+                return false
+            else:
+                return true
+
+    function is_ascii_digit(value: number) -> boolean:
+        if value < 48:
+            return false
+        else:
+            if value > 57:
+                return false
+            else:
+                return true
+
+    function is_ascii_upper(value: number) -> boolean:
+        if value < 65:
+            return false
+        else:
+            if value > 90:
+                return false
+            else:
+                return true
+
+    function is_ascii_lower(value: number) -> boolean:
+        if value < 97:
+            return false
+        else:
+            if value > 122:
+                return false
+            else:
+                return true
+
+    function is_ascii_space(value: number) -> boolean:
+        return value == 32
+
+    function is_ascii_hex(value: number) -> boolean:
+        if security.is_ascii_digit(value):
+            return true
+        else:
+            if value >= 65:
+                if value <= 70:
+                    return true
+            if value >= 97:
+                if value <= 102:
+                    return true
+            return false
+
+    function is_ascii_control(value: number) -> boolean:
+        if value < 32:
+            return true
+        else:
+            if value == 127:
+                return true
+            else:
+                return false
+
+    function to_upper_ascii(value: number) -> number:
+        if security.is_ascii_lower(value):
+            return value - 32
+        else:
+            return value
+
+    function is_ascii_alnum(value: number) -> boolean:
+        if security.is_ascii_digit(value):
+            return true
+        else:
+            if security.is_ascii_upper(value):
+                return true
+            else:
+                if security.is_ascii_lower(value):
+                    return true
+                else:
+                    return false
+
+    function to_lower_ascii(value: number) -> number:
+        if security.is_ascii_upper(value):
+            return value + 32
+        else:
+            return value
+
+    function is_ascii_punct_simple(value: number) -> boolean:
+        if value >= 33:
+            if value <= 47:
+                return true
+        if value >= 58:
+            if value <= 64:
+                return true
+        return false
+
+    function is_ascii_whitespace(value: number) -> boolean:
+        if value == 32:
+            return true
+        else:
+            if value == 9:
+                return true
+            else:
+                if value == 10:
+                    return true
+                else:
+                    if value == 13:
+                        return true
+                    else:
+                        return false
+
+    function is_ascii_graphic(value: number) -> boolean:
+        if value >= 33:
+            if value <= 126:
+                return true
+        return false
+
+    function is_ascii_blank(value: number) -> boolean:
+        if value == 32:
+            return true
+        else:
+            if value == 9:
+                return true
+            else:
+                return false
+
+    function is_ascii_visible(value: number) -> boolean:
+        if value >= 33:
+            if value <= 126:
+                return true
+        return false
+
+    function is_ascii_separator(value: number) -> boolean:
+        if value == 32:
+            return true
+        else:
+            if value == 47:
+                return true
+            else:
+                if value == 92:
+                    return true
+                else:
+                    return false
+
+    function is_ascii_hex_digit(value: number) -> boolean:
+        if security.is_ascii_digit(value):
+            return true
+        else:
+            if value >= 65:
+                if value <= 70:
+                    return true
+            if value >= 97:
+                if value <= 102:
+                    return true
+            return false
+
+    function is_ascii_octdigit(value: number) -> boolean:
+        if value >= 48:
+            if value <= 55:
+                return true
+        return false

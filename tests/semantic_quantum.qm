@@ -1,0 +1,47 @@
+# v0.32 semantic regression: quantum DSL on the numeric core
+set library_source = read_text("stdlib/math.qm") + "\n" + read_text("stdlib/quantum.qm")
+
+aim to main:
+    set valid_source = library_source + "\naim to main:\n    set z = quantum.amplitude(3.0, 4.0)\n    set p = quantum.prob(z)\n    set p0 = quantum.p0(vector([0.6, 0.8]))"
+    set valid_lexer = QuantamaniaLexer(valid_source)
+    set valid_parser = QuantamaniaParser(valid_lexer.scan())
+    set valid_tree = valid_parser.parse()
+    set valid_semantic = QuantamaniaSemantic(valid_tree)
+    if len(valid_parser.errors) == 0 and valid_semantic.verify():
+        do print "PASS quantum namespace calls accepted"
+    else:
+        do print "FAIL quantum namespace calls accepted"
+        for error in valid_parser.errors:
+            do print error
+        for error in valid_semantic.errors:
+            do print error
+
+    set arity_source = library_source + "\naim to main:\n    set z = quantum.amplitude(3.0)"
+    set arity_lexer = QuantamaniaLexer(arity_source)
+    set arity_parser = QuantamaniaParser(arity_lexer.scan())
+    set arity_tree = arity_parser.parse()
+    set arity_semantic = QuantamaniaSemantic(arity_tree)
+    if len(arity_parser.errors) == 0 and arity_semantic.verify() == false and len(arity_semantic.errors) > 0:
+        do print "PASS quantum arity rejected"
+    else:
+        do print "FAIL quantum arity rejected"
+
+    set type_source = library_source + "\naim to main:\n    set p = quantum.prob(\"text\")"
+    set type_lexer = QuantamaniaLexer(type_source)
+    set type_parser = QuantamaniaParser(type_lexer.scan())
+    set type_tree = type_parser.parse()
+    set type_semantic = QuantamaniaSemantic(type_tree)
+    if len(type_parser.errors) == 0 and type_semantic.verify() == false and len(type_semantic.errors) > 0:
+        do print "PASS quantum argument type rejected"
+    else:
+        do print "FAIL quantum argument type rejected"
+
+    set unknown_source = library_source + "\naim to main:\n    set p = quantum.missing(1.0)"
+    set unknown_lexer = QuantamaniaLexer(unknown_source)
+    set unknown_parser = QuantamaniaParser(unknown_lexer.scan())
+    set unknown_tree = unknown_parser.parse()
+    set unknown_semantic = QuantamaniaSemantic(unknown_tree)
+    if len(unknown_parser.errors) == 0 and unknown_semantic.verify() == false and len(unknown_semantic.errors) > 0:
+        do print "PASS unknown quantum function rejected"
+    else:
+        do print "FAIL unknown quantum function rejected"

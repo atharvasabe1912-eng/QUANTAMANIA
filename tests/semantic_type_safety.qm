@@ -1,0 +1,156 @@
+# Regression tests for known-type operator and return validation.
+aim to main:
+    set bad_plus = "aim to main:\n    set answer = 1 + \"two\""
+    set lexer = QuantamaniaLexer(bad_plus)
+    set parser = QuantamaniaParser(lexer.scan())
+    set tree = parser.parse()
+    set semantic = QuantamaniaSemantic(tree)
+    set valid = semantic.verify()
+    set found = false
+    for error in semantic.errors:
+        if "Operator '+' cannot combine" in error:
+            set found = true
+    if len(parser.errors) == 0 and valid == false and found:
+        do print "PASS rejects incompatible addition"
+    else:
+        do print "FAIL rejects incompatible addition"
+
+    set bad_multiply = "aim to main:\n    set answer = \"x\" * 3"
+    set lexer = QuantamaniaLexer(bad_multiply)
+    set parser = QuantamaniaParser(lexer.scan())
+    set tree = parser.parse()
+    set semantic = QuantamaniaSemantic(tree)
+    set valid = semantic.verify()
+    set found = false
+    for error in semantic.errors:
+        if "requires numeric operands" in error:
+            set found = true
+    if len(parser.errors) == 0 and valid == false and found:
+        do print "PASS rejects nonnumeric arithmetic"
+    else:
+        do print "FAIL rejects nonnumeric arithmetic"
+
+    set bad_return = "aim to main:\n    return 5"
+    set lexer = QuantamaniaLexer(bad_return)
+    set parser = QuantamaniaParser(lexer.scan())
+    set tree = parser.parse()
+    set semantic = QuantamaniaSemantic(tree)
+    set valid = semantic.verify()
+    set found = false
+    for error in semantic.errors:
+        if "only valid inside a function" in error:
+            set found = true
+    if len(parser.errors) == 0 and valid == false and found:
+        do print "PASS rejects return outside function"
+    else:
+        do print "FAIL rejects return outside function"
+
+    set duplicate_params = "function combine(a, a):\n    return a\naim to main:\n    do print 1"
+    set lexer = QuantamaniaLexer(duplicate_params)
+    set parser = QuantamaniaParser(lexer.scan())
+    set tree = parser.parse()
+    set semantic = QuantamaniaSemantic(tree)
+    set valid = semantic.verify()
+    set found = false
+    for error in semantic.errors:
+        if "Duplicate parameter" in error:
+            set found = true
+    if len(parser.errors) == 0 and valid == false and found:
+        do print "PASS rejects duplicate parameters"
+    else:
+        do print "FAIL rejects duplicate parameters"
+
+    set good_source = "aim to main:\n    set answer = 6 * 7\n    set label = \"quantum\" + \"mania\"\n    do print answer"
+    set lexer = QuantamaniaLexer(good_source)
+    set parser = QuantamaniaParser(lexer.scan())
+    set tree = parser.parse()
+    set semantic = QuantamaniaSemantic(tree)
+    if len(parser.errors) == 0 and semantic.verify():
+        do print "PASS valid operators accepted"
+    else:
+        do print "FAIL accepts valid numeric and text operators"
+
+    set bad_unary_number = "aim to main:\n    set answer = -\"text\""
+    set unary_number_lexer = QuantamaniaLexer(bad_unary_number)
+    set unary_number_parser = QuantamaniaParser(unary_number_lexer.scan())
+    set unary_number_tree = unary_number_parser.parse()
+    set unary_number_semantic = QuantamaniaSemantic(unary_number_tree)
+    set unary_number_valid = unary_number_semantic.verify()
+    set unary_number_found = false
+    for error in unary_number_semantic.errors:
+        if "Unary '-' requires a numeric operand" in error:
+            set unary_number_found = true
+    if len(unary_number_parser.errors) == 0 and unary_number_valid == false and unary_number_found:
+        do print "PASS rejects text unary minus"
+    else:
+        do print "FAIL rejects text unary minus"
+
+    set bad_unary_not = "aim to main:\n    set answer = not 9"
+    set unary_not_lexer = QuantamaniaLexer(bad_unary_not)
+    set unary_not_parser = QuantamaniaParser(unary_not_lexer.scan())
+    set unary_not_tree = unary_not_parser.parse()
+    set unary_not_semantic = QuantamaniaSemantic(unary_not_tree)
+    set unary_not_valid = unary_not_semantic.verify()
+    set unary_not_found = false
+    for error in unary_not_semantic.errors:
+        if "Unary 'not' requires a boolean operand" in error:
+            set unary_not_found = true
+    if len(unary_not_parser.errors) == 0 and unary_not_valid == false and unary_not_found:
+        do print "PASS rejects numeric not operand"
+    else:
+        do print "FAIL rejects numeric not operand"
+
+    set bad_condition = "aim to main:\n    if 12:\n        do print 1"
+    set condition_lexer = QuantamaniaLexer(bad_condition)
+    set condition_parser = QuantamaniaParser(condition_lexer.scan())
+    set condition_tree = condition_parser.parse()
+    set condition_semantic = QuantamaniaSemantic(condition_tree)
+    set condition_valid = condition_semantic.verify()
+    set condition_found = false
+    for error in condition_semantic.errors:
+        if "Condition must be boolean" in error:
+            set condition_found = true
+    if len(condition_parser.errors) == 0 and condition_valid == false and condition_found:
+        do print "PASS rejects numeric condition"
+    else:
+        do print "FAIL rejects numeric condition"
+
+    set bad_equality = "aim to main:\n    set answer = 12 == \"twelve\""
+    set equality_lexer = QuantamaniaLexer(bad_equality)
+    set equality_parser = QuantamaniaParser(equality_lexer.scan())
+    set equality_tree = equality_parser.parse()
+    set equality_semantic = QuantamaniaSemantic(equality_tree)
+    set equality_valid = equality_semantic.verify()
+    set equality_found = false
+    for error in equality_semantic.errors:
+        if "Equality operator '==' cannot compare" in error:
+            set equality_found = true
+    if len(equality_parser.errors) == 0 and equality_valid == false and equality_found:
+        do print "PASS rejects incompatible equality operands"
+    else:
+        do print "FAIL rejects incompatible equality operands"
+
+    set bad_len = "aim to main:\n    set answer = len(42)"
+    set len_lexer = QuantamaniaLexer(bad_len)
+    set len_parser = QuantamaniaParser(len_lexer.scan())
+    set len_tree = len_parser.parse()
+    set len_semantic = QuantamaniaSemantic(len_tree)
+    set len_valid = len_semantic.verify()
+    set len_found = false
+    for error in len_semantic.errors:
+        if "len' requires an array, vector, matrix, buffer or text argument" in error:
+            set len_found = true
+    if len(len_parser.errors) == 0 and len_valid == false and len_found:
+        do print "PASS rejects invalid len argument"
+    else:
+        do print "FAIL rejects invalid len argument"
+
+    set good_len = "aim to main:\n    set answer = len([1, 2, 3])\n    set label = len(\"qm\")\n    set vector_count = len(vector([1.0, 2.0]))\n    set matrix_count = len(matrix([[1.0, 2.0], [3.0, 4.0]]))"
+    set good_len_lexer = QuantamaniaLexer(good_len)
+    set good_len_parser = QuantamaniaParser(good_len_lexer.scan())
+    set good_len_tree = good_len_parser.parse()
+    set good_len_semantic = QuantamaniaSemantic(good_len_tree)
+    if len(good_len_parser.errors) == 0 and good_len_semantic.verify():
+        do print "PASS accepts array, text, vector and matrix len"
+    else:
+        do print "FAIL accepts array, text, vector and matrix len"

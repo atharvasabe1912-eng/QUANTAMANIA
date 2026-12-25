@@ -1,0 +1,26 @@
+# v0.39 semantic regression: dense vector/matrix indexing
+
+aim to main:
+    set valid_source = "aim to main:\n    set values = vector([1.0, 2.0])\n    set first = values[0]\n    values[1] = 4.0\n    set grid = matrix([[1.0, 2.0]])\n    do print grid[0][1]"
+    set valid_lexer = QuantamaniaLexer(valid_source)
+    set valid_parser = QuantamaniaParser(valid_lexer.scan())
+    set valid_tree = valid_parser.parse()
+    set valid_semantic = QuantamaniaSemantic(valid_tree)
+    if len(valid_parser.errors) == 0 and valid_semantic.verify():
+        do print "PASS dense numeric indexing accepted"
+    else:
+        do print "FAIL dense numeric indexing accepted"
+        for error in valid_parser.errors:
+            do print error
+        for error in valid_semantic.errors:
+            do print error
+
+    set invalid_source = "aim to main:\n    set values = vector([1.0])\n    do print values[true]"
+    set invalid_lexer = QuantamaniaLexer(invalid_source)
+    set invalid_parser = QuantamaniaParser(invalid_lexer.scan())
+    set invalid_tree = invalid_parser.parse()
+    set invalid_semantic = QuantamaniaSemantic(invalid_tree)
+    if len(invalid_parser.errors) == 0 and invalid_semantic.verify() == false and len(invalid_semantic.errors) > 0:
+        do print "PASS non-numeric index rejected"
+    else:
+        do print "FAIL non-numeric index rejected"

@@ -1,0 +1,30 @@
+# v0.64 regression: additional cross-domain helpers (native)
+aim to main:
+    do print math.midpoint(2.0, 4.0)
+    do print math.fraction(1.0, 4.0)
+
+    if sys.is_even(4):
+        do print "even"
+    if sys.is_odd(4):
+        do print "bad odd"
+    else:
+        do print "not odd"
+
+    do print collections.count_zero(vector([1.0, 0.0, 2.0, 0.0]))
+
+    do print nano.inductive_energy(2.0, 3.0)
+
+    if security.is_ascii_control(10):
+        do print "control"
+    if security.is_ascii_control(65):
+        do print "bad control"
+    else:
+        do print "not control"
+
+    do print hdl.xnor_bit(1, 1)
+    do print hdl.xnor_bit(1, 0)
+
+    do print embedded.adc_voltage(512, 1024, 3.3)
+
+    do print game.damage_after_armor(10.0, 3.0)
+    do print game.damage_after_armor(2.0, 5.0)

@@ -1,0 +1,34 @@
+# v0.67 regression: additional cross-domain helpers (native)
+aim to main:
+    do print math.inverse01(0.25)
+
+    do print sys.clamp_int(-1, 0, 10)
+    do print sys.clamp_int(5, 0, 10)
+
+    if collections.any_positive(vector([-1.0, 2.0])):
+        do print "has positive"
+    if collections.any_positive(vector([-1.0, -2.0])):
+        do print "bad positive"
+    else:
+        do print "no positive"
+
+    do print nano.resistance_parallel(2.0, 2.0)
+
+    if security.is_ascii_visible(65):
+        do print "visible"
+    if security.is_ascii_visible(32):
+        do print "bad visible"
+    else:
+        do print "not visible"
+
+    if hdl.is_low(0):
+        do print "low"
+    if hdl.is_low(5):
+        do print "bad low"
+    else:
+        do print "not low"
+
+    do print embedded.adc_to_percent(512.0, 1024)
+
+    do print game.mana_after_cast(10, 3)
+    do print game.mana_after_cast(2, 5)

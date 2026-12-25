@@ -1,0 +1,22 @@
+# v0.106 native regression: quantum state vectors and gate matrices.
+aim to main:
+    set psi = quantum.hadamard_state0()
+    do print psi[0]
+    do print psi[1]
+    do print quantum.bloch_z(psi)
+
+    set bloch = quantum.bloch_vector(psi)
+    do print bloch[0]
+    do print bloch[2]
+
+    set r = quantum.rotation_y(0.0)
+    do print r[0][0]
+    do print r[0][1]
+    do print r[1][0]
+    do print r[1][1]
+
+    set c = quantum.cnot()
+    do print c[2][0]
+    do print c[2][1]
+    do print c[2][2]
+    do print c[2][3]

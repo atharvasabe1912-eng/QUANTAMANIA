@@ -1,0 +1,89 @@
+# v0.46 regression: expanded domain helper libraries (native)
+aim to main:
+    # quantum
+    set q0 = quantum.ket0()
+    set q1 = quantum.ket1()
+    set qx = quantum.apply_u(quantum.pauli_x(), q0)
+    set qz = quantum.apply_u(quantum.pauli_z(), q1)
+    set qh = quantum.apply_u(quantum.hadamard(), q0)
+    set qn = quantum.normalize2(vector([3.0, 4.0]))
+    do print qx[0]
+    do print qx[1]
+    do print qz[1]
+    do print math.norm(qh)
+    do print quantum.p0(qh)
+    do print qn[0]
+    do print qn[1]
+    do print quantum.bloch_z(q0)
+    do print quantum.bloch_z(q1)
+    do print quantum.fidelity2(q0, q0)
+    do print quantum.fidelity2(q0, q1)
+
+    # ml
+    do print ml.leaky_relu(-2.0, 0.1)
+    do print ml.step(-1.0)
+    do print ml.step(0.0)
+    do print ml.mse(vector([1.0, 2.0]), vector([1.0, 2.0]))
+    do print ml.mse(vector([1.0, 2.0]), vector([2.0, 4.0]))
+    do print ml.linear(vector([1.0, 2.0]), vector([3.0, 4.0]), 5.0)
+    do print ml.dot(vector([1.0, 2.0]), vector([3.0, 4.0]))
+
+    # hdl
+    do print hdl.and_bit(1, 1)
+    do print hdl.or_bit(0, 1)
+    do print hdl.not_bit(1)
+    do print hdl.xor_bit(1, 0)
+    do print hdl.mux(0, 7, 9)
+    do print hdl.mux(1, 7, 9)
+    do print hdl.full_adder_sum(1, 1, 0)
+    do print hdl.full_adder_carry(1, 1, 0)
+    do print hdl.mask_bits(13, 3)
+
+    # vfx
+    do print vfx.scale_color(vector([1.0, 0.5, 0.25]), 2.0)
+    do print vfx.luminance(vector([1.0, 1.0, 1.0]))
+    do print vfx.saturate(1.5)
+    do print vfx.smoothstep(0.0, 1.0, 0.5)
+
+    # game
+    do print game.distance_sq(vector([0.0, 0.0]), vector([3.0, 4.0]))
+    do print game.lerp(0.0, 10.0, 0.5)
+    if game.in_range(5.0, 1.0, 10.0):
+        do print "in range"
+    do print game.damage_multiplier(1.0)
+
+    # sys/embedded
+    do print sys.align_up(13, 8)
+    do print sys.ring_index(-1, 8)
+    do print sys.page_count(4097, 4096)
+    if sys.bit_set(5, 0):
+        do print "bit0"
+    if sys.bit_set(5, 1):
+        do print "bit1"
+    else:
+        do print "no bit1"
+
+    # security
+    if security.constant_time_byte_equal(buffer([1, 2]), buffer([1, 2])):
+        do print "bytes equal"
+    do print security.checksum(buffer([1, 2, 3]))
+    if security.all_zero(buffer([0, 0])):
+        do print "all zero"
+    if security.all_zero(buffer([0, 1])):
+        do print "has nonzero"
+    else:
+        do print "not all zero"
+    do print security.clamp_byte(300)
+
+    # nano/ic
+    do print nano.aspect_ratio(10.0, 2.0)
+    do print nano.scale_to_nanometers(0.000001)
+    do print nano.ohms_law_voltage(2.0, 3.0)
+    do print nano.capacitance_qv(10.0, 2.0)
+
+    # collections
+    do print collections.mean(vector([1.0, 2.0, 3.0]))
+    if collections.contains(vector([1.0, 2.0, 3.0]), 2.0):
+        do print "contains"
+    do print collections.dot(vector([1.0, 2.0]), vector([3.0, 4.0]))
+    do print collections.matrix_rows(matrix([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]))

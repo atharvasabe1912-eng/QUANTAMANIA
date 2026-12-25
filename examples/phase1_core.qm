@@ -1,0 +1,18 @@
+function add(a, b):
+    return a + b
+
+aim to main:
+    set values = [10, 20, 30]
+    values.add(40)
+    do print values.length
+    do print values.first
+    do print values.last
+    do print add(20, 22)
+    set total = 0
+    for i in 1 to 3:
+        set total = total + i
+    do print total
+    set counter = 0
+    repeat 2:
+        set counter = counter + 1
+    do print counter

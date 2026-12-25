@@ -1,0 +1,59 @@
+# v0.27 semantic regression: complex annotations and operator rules
+aim to main:
+    set valid_source = "function add(a: complex, b: complex) -> complex:\n    return a + b\naim to main:\n    set value = add(complex(1.0, 2.0), complex(3.0, 4.0))"
+    set valid_lexer = QuantamaniaLexer(valid_source)
+    set valid_parser = QuantamaniaParser(valid_lexer.scan())
+    set valid_tree = valid_parser.parse()
+    set valid_semantic = QuantamaniaSemantic(valid_tree)
+    if len(valid_parser.errors) == 0 and valid_semantic.verify():
+        do print "PASS complex parameters and return types accepted"
+    else:
+        do print "FAIL complex parameters and return types accepted"
+        for error in valid_parser.errors:
+            do print error
+        for error in valid_semantic.errors:
+            do print error
+
+    set narrow_source = "function bad() -> number:\n    return complex(1.0, 2.0)\naim to main:\n    do print 1"
+    set narrow_lexer = QuantamaniaLexer(narrow_source)
+    set narrow_parser = QuantamaniaParser(narrow_lexer.scan())
+    set narrow_tree = narrow_parser.parse()
+    set narrow_semantic = QuantamaniaSemantic(narrow_tree)
+    if len(narrow_parser.errors) == 0 and narrow_semantic.verify() == false and len(narrow_semantic.errors) > 0:
+        do print "PASS complex return rejected by integer-typed function"
+    else:
+        do print "FAIL complex return rejected by integer-typed function"
+
+    set relational_source = "aim to main:\n    set flag = complex(1.0, 2.0) < complex(2.0, 0.0)"
+    set relational_lexer = QuantamaniaLexer(relational_source)
+    set relational_parser = QuantamaniaParser(relational_lexer.scan())
+    set relational_tree = relational_parser.parse()
+    set relational_semantic = QuantamaniaSemantic(relational_tree)
+    if len(relational_parser.errors) == 0 and relational_semantic.verify() == false and len(relational_semantic.errors) > 0:
+        do print "PASS complex relational comparison rejected"
+    else:
+        do print "FAIL complex relational comparison rejected"
+
+    set arity_source = "aim to main:\n    set z = complex(1.0)"
+    set arity_lexer = QuantamaniaLexer(arity_source)
+    set arity_parser = QuantamaniaParser(arity_lexer.scan())
+    set arity_tree = arity_parser.parse()
+    set arity_semantic = QuantamaniaSemantic(arity_tree)
+    if len(arity_parser.errors) == 0 and arity_semantic.verify() == false and len(arity_semantic.errors) > 0:
+        do print "PASS complex constructor arity rejected"
+    else:
+        do print "FAIL complex constructor arity rejected"
+
+    set widen_source = "function make() -> complex:\n    return 2.0\naim to main:\n    do print make()"
+    set widen_lexer = QuantamaniaLexer(widen_source)
+    set widen_parser = QuantamaniaParser(widen_lexer.scan())
+    set widen_tree = widen_parser.parse()
+    set widen_semantic = QuantamaniaSemantic(widen_tree)
+    if len(widen_parser.errors) == 0 and widen_semantic.verify():
+        do print "PASS real literal widens to complex return"
+    else:
+        do print "FAIL real literal widens to complex return"
+        for error in widen_parser.errors:
+            do print error
+        for error in widen_semantic.errors:
+            do print error

@@ -1,0 +1,66 @@
+# v0.35 semantic regression: safe byte buffers
+
+aim to main:
+    set valid_source = "aim to main:\n    set b = buffer([1, 2, 255])\n    b[1] = 200\n    do print b[-1]\n    do print len(b)"
+    set valid_lexer = QuantamaniaLexer(valid_source)
+    set valid_parser = QuantamaniaParser(valid_lexer.scan())
+    set valid_tree = valid_parser.parse()
+    set valid_semantic = QuantamaniaSemantic(valid_tree)
+    if len(valid_parser.errors) == 0 and valid_semantic.verify():
+        do print "PASS buffer construction, indexing and byte range accepted"
+    else:
+        do print "FAIL buffer construction, indexing and byte range accepted"
+        for error in valid_parser.errors:
+            do print error
+        for error in valid_semantic.errors:
+            do print error
+
+    set arity_source = "aim to main:\n    set b = buffer(1)"
+    set arity_lexer = QuantamaniaLexer(arity_source)
+    set arity_parser = QuantamaniaParser(arity_lexer.scan())
+    set arity_tree = arity_parser.parse()
+    set arity_semantic = QuantamaniaSemantic(arity_tree)
+    if len(arity_parser.errors) == 0 and arity_semantic.verify() == false and len(arity_semantic.errors) > 0:
+        do print "PASS buffer non-array argument rejected"
+    else:
+        do print "FAIL buffer non-array argument rejected"
+
+    set real_source = "aim to main:\n    set b = buffer([1.5])"
+    set real_lexer = QuantamaniaLexer(real_source)
+    set real_parser = QuantamaniaParser(real_lexer.scan())
+    set real_tree = real_parser.parse()
+    set real_semantic = QuantamaniaSemantic(real_tree)
+    if len(real_parser.errors) == 0 and real_semantic.verify() == false and len(real_semantic.errors) > 0:
+        do print "PASS real buffer element rejected"
+    else:
+        do print "FAIL real buffer element rejected"
+
+    set range_source = "aim to main:\n    set b = buffer([256])"
+    set range_lexer = QuantamaniaLexer(range_source)
+    set range_parser = QuantamaniaParser(range_lexer.scan())
+    set range_tree = range_parser.parse()
+    set range_semantic = QuantamaniaSemantic(range_tree)
+    if len(range_parser.errors) == 0 and range_semantic.verify() == false and len(range_semantic.errors) > 0:
+        do print "PASS out-of-range buffer element rejected"
+    else:
+        do print "FAIL out-of-range buffer element rejected"
+
+    set write_source = "aim to main:\n    set b = buffer([1, 2])\n    b[0] = 300"
+    set write_lexer = QuantamaniaLexer(write_source)
+    set write_parser = QuantamaniaParser(write_lexer.scan())
+    set write_tree = write_parser.parse()
+    set write_semantic = QuantamaniaSemantic(write_tree)
+    if len(write_parser.errors) == 0 and write_semantic.verify() == false and len(write_semantic.errors) > 0:
+        do print "PASS out-of-range buffer write rejected"
+    else:
+        do print "FAIL out-of-range buffer write rejected"
+
+    set op_source = "aim to main:\n    set b = buffer([1, 2])\n    set bad = b + 1"
+    set op_lexer = QuantamaniaLexer(op_source)
+    set op_parser = QuantamaniaParser(op_lexer.scan())
+    set op_tree = op_parser.parse()
+    set op_semantic = QuantamaniaSemantic(op_tree)
+    if len(op_parser.errors) == 0 and op_semantic.verify() == false and len(op_semantic.errors) > 0:
+        do print "PASS buffer operator rejection"
+    else:
+        do print "FAIL buffer operator rejection"

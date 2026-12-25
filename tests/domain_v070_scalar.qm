@@ -1,0 +1,31 @@
+# v0.70 smoke regression: additional cross-domain scalar helpers
+aim to main:
+    do print math.clamp_real(-1.0, 0.0, 1.0)
+    do print math.clamp_real(0.5, 0.0, 1.0)
+
+    if sys.is_between(5, 0, 10):
+        do print "between"
+    if sys.is_between(11, 0, 10):
+        do print "bad between"
+    else:
+        do print "not between"
+
+    do print nano.energy_joules(10.0, 2.0)
+
+    if security.is_ascii_octdigit(55):
+        do print "oct"
+    if security.is_ascii_octdigit(56):
+        do print "bad oct"
+    else:
+        do print "not oct"
+
+    do print hdl.clear_bit(3, 1)
+
+    do print embedded.duty_cycle(25, 100)
+
+    if game.can_afford(10, 5):
+        do print "can afford"
+    if game.can_afford(2, 5):
+        do print "bad afford"
+    else:
+        do print "cannot afford"

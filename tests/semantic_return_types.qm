@@ -1,0 +1,77 @@
+# Quantamania Milestone v0.22 explicit return type tests
+aim to main:
+    set valid_source = "function add(a: number, b: number) -> number:\n    return a + b\naim to main:\n    do print add(2, 3)"
+    set valid_lexer = QuantamaniaLexer(valid_source)
+    set valid_parser = QuantamaniaParser(valid_lexer.scan())
+    set valid_tree = valid_parser.parse()
+    set valid_semantic = QuantamaniaSemantic(valid_tree)
+    if len(valid_parser.errors) == 0 and valid_semantic.verify():
+        do print "PASS typed function return accepted"
+    else:
+        do print "FAIL typed function return accepted"
+        for error in valid_parser.errors:
+            do print error
+        for error in valid_semantic.errors:
+            do print error
+
+    set mismatch_source = "function get_num() -> number:\n    return \"not_a_number\"\naim to main:\n    do print 1"
+    set mismatch_lexer = QuantamaniaLexer(mismatch_source)
+    set mismatch_parser = QuantamaniaParser(mismatch_lexer.scan())
+    set mismatch_tree = mismatch_parser.parse()
+    set mismatch_semantic = QuantamaniaSemantic(mismatch_tree)
+    if len(mismatch_parser.errors) == 0 and mismatch_semantic.verify() == false and len(mismatch_semantic.errors) > 0:
+        do print "PASS return expression type mismatch rejected"
+    else:
+        do print "FAIL return expression type mismatch rejected"
+        for error in mismatch_semantic.errors:
+            do print error
+
+    set empty_ret_source = "function get_val() -> number:\n    return\naim to main:\n    do print 1"
+    set empty_ret_lexer = QuantamaniaLexer(empty_ret_source)
+    set empty_ret_parser = QuantamaniaParser(empty_ret_lexer.scan())
+    set empty_ret_tree = empty_ret_parser.parse()
+    set empty_ret_semantic = QuantamaniaSemantic(empty_ret_tree)
+    if len(empty_ret_parser.errors) == 0 and empty_ret_semantic.verify() == false and len(empty_ret_semantic.errors) > 0:
+        do print "PASS missing return expression rejected"
+    else:
+        do print "FAIL missing return expression rejected"
+        for error in empty_ret_semantic.errors:
+            do print error
+
+    set unknown_source = "function invalid() -> bogus_type:\n    return 1\naim to main:\n    do print 1"
+    set unknown_lexer = QuantamaniaLexer(unknown_source)
+    set unknown_parser = QuantamaniaParser(unknown_lexer.scan())
+    set unknown_tree = unknown_parser.parse()
+    set unknown_semantic = QuantamaniaSemantic(unknown_tree)
+    if len(unknown_parser.errors) == 0 and unknown_semantic.verify() == false and len(unknown_semantic.errors) > 0:
+        do print "PASS unknown return type rejected"
+    else:
+        do print "FAIL unknown return type rejected"
+        for error in unknown_semantic.errors:
+            do print error
+
+    set prop_source = "function make_num() -> number:\n    return 42\naim to main:\n    set msg = \"hello\"\n    msg = make_num()"
+    set prop_lexer = QuantamaniaLexer(prop_source)
+    set prop_parser = QuantamaniaParser(prop_lexer.scan())
+    set prop_tree = prop_parser.parse()
+    set prop_semantic = QuantamaniaSemantic(prop_tree)
+    if len(prop_parser.errors) == 0 and prop_semantic.verify() == false and len(prop_semantic.errors) > 0:
+        do print "PASS call site return type propagation"
+    else:
+        do print "FAIL call site return type propagation"
+        for error in prop_semantic.errors:
+            do print error
+
+    set fwd_source = "aim to main:\n    set res = compute(20)\n    do print res\nfunction compute(x: number) -> number:\n    return x * 2"
+    set fwd_lexer = QuantamaniaLexer(fwd_source)
+    set fwd_parser = QuantamaniaParser(fwd_lexer.scan())
+    set fwd_tree = fwd_parser.parse()
+    set fwd_semantic = QuantamaniaSemantic(fwd_tree)
+    if len(fwd_parser.errors) == 0 and fwd_semantic.verify():
+        do print "PASS forward reference with typed return"
+    else:
+        do print "FAIL forward reference with typed return"
+        for error in fwd_parser.errors:
+            do print error
+        for error in fwd_semantic.errors:
+            do print error

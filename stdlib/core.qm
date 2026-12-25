@@ -1,0 +1,3 @@
+# Core library surface (initial)
+function qm_version() -> text:
+    return "0.1.0-foundation"

@@ -1,0 +1,22 @@
+# v0.101 semantic regression: compound assignment validation
+set undefined_source = "aim to main:\n    missing += 1"
+set text_source = "aim to main:\n    set t = \"x\"\n    t += 1"
+
+aim to main:
+    set undefined_lexer = QuantamaniaLexer(undefined_source)
+    set undefined_parser = QuantamaniaParser(undefined_lexer.scan())
+    set undefined_tree = undefined_parser.parse()
+    set undefined_semantic = QuantamaniaSemantic(undefined_tree)
+    if len(undefined_parser.errors) == 0 and undefined_semantic.verify() == false and len(undefined_semantic.errors) > 0:
+        do print "PASS compound assignment to undefined name rejected"
+    else:
+        do print "FAIL compound assignment to undefined name rejected"
+
+    set text_lexer = QuantamaniaLexer(text_source)
+    set text_parser = QuantamaniaParser(text_lexer.scan())
+    set text_tree = text_parser.parse()
+    set text_semantic = QuantamaniaSemantic(text_tree)
+    if len(text_parser.errors) == 0 and text_semantic.verify() == false and len(text_semantic.errors) > 0:
+        do print "PASS incompatible compound assignment rejected"
+    else:
+        do print "FAIL incompatible compound assignment rejected"

@@ -1,0 +1,8 @@
+# v0.92 native input: boolean xor word operator.
+aim to main:
+    if true xor false:
+        do print "xor-true-ok"
+    if true xor true:
+        do print "bad-xor"
+    else:
+        do print "xor-false-ok"

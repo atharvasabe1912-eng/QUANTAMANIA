@@ -1,0 +1,11 @@
+# v0.76 smoke regression: assert statement
+aim to main:
+    set x = 5
+    assert x == 5
+    do print "ok"
+
+    try:
+        assert 1 == 2
+        do print "bad"
+    catch err:
+        do print err

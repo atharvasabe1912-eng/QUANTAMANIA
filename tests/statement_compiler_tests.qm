@@ -1,0 +1,114 @@
+# Statement parser, semantic analysis and bytecode integration tests
+aim to main:
+    set source = "aim to main:\n    set x = 2 + 3 * 4\n    do print x"
+    set source_lexer = QuantamaniaLexer(source)
+    set source_parser = QuantamaniaParser(source_lexer.scan())
+    set source_ast = source_parser.parse()
+    set source_semantic = QuantamaniaSemantic(source_ast)
+    set source_valid = source_semantic.verify()
+    set source_generator = QuantamaniaCodeGenerator()
+    set source_code = source_generator.generate(source_ast)
+    set source_machine = QuantamaniaVM(source_code)
+    if source_valid and len(source_parser.errors) == 0 and len(source_generator.errors) == 0 and source_machine.execute() == 0 and source_machine.memory["x"] == 14:
+        do print "PASS statement AST to bytecode pipeline"
+    else:
+        do print "FAIL statement AST to bytecode pipeline"
+
+    set branch_source = "aim to main:\n    set score = 5\n    if score > 3:\n        do print 1\n    else:\n        do print 0"
+    set branch_lexer = QuantamaniaLexer(branch_source)
+    set branch_parser = QuantamaniaParser(branch_lexer.scan())
+    set branch_ast = branch_parser.parse()
+    set branch_semantic = QuantamaniaSemantic(branch_ast)
+    set branch_valid = branch_semantic.verify()
+    set branch_generator = QuantamaniaCodeGenerator()
+    set branch_code = branch_generator.generate(branch_ast)
+    set branch_machine = QuantamaniaVM(branch_code)
+    if branch_valid and len(branch_parser.errors) == 0 and len(branch_generator.errors) == 0 and branch_machine.execute() == 0:
+        do print "PASS if/else bytecode branches"
+    else:
+        do print "FAIL if/else bytecode branches"
+
+    set loop_source = "aim to main:\n    set count = 0\n    while count < 3:\n        set count = count + 1\n        do print count"
+    set loop_lexer = QuantamaniaLexer(loop_source)
+    set loop_parser = QuantamaniaParser(loop_lexer.scan())
+    set loop_ast = loop_parser.parse()
+    set loop_semantic = QuantamaniaSemantic(loop_ast)
+    set loop_valid = loop_semantic.verify()
+    set loop_generator = QuantamaniaCodeGenerator()
+    set loop_code = loop_generator.generate(loop_ast)
+    set loop_machine = QuantamaniaVM(loop_code)
+    if loop_valid and len(loop_parser.errors) == 0 and len(loop_generator.errors) == 0 and loop_machine.execute() == 0 and loop_machine.memory["count"] == 3:
+        do print "PASS while loop bytecode"
+    else:
+        do print "FAIL while loop bytecode"
+
+    set function_source = "function add(a, b):\n    return a + b\nclass Player:\n    init(name):\n        set this.name = name\n    method show():\n        do print this.name"
+    set function_lexer = QuantamaniaLexer(function_source)
+    set function_parser = QuantamaniaParser(function_lexer.scan())
+    set function_ast = function_parser.parse()
+    if len(function_parser.errors) == 0 and function_ast.children[0].kind == "FUNCTION" and function_ast.children[1].kind == "CLASS":
+        do print "PASS function and class AST construction"
+    else:
+        do print "FAIL function and class AST construction"
+
+    set function_semantic = QuantamaniaSemantic(function_ast)
+    if function_semantic.verify():
+        do print "PASS function and class semantic scopes"
+    else:
+        do print "FAIL function and class semantic scopes"
+        for error in function_semantic.errors:
+            do print error
+
+    set bad_source = "aim to main:\n    do print missing_name"
+    set bad_lexer = QuantamaniaLexer(bad_source)
+    set bad_parser = QuantamaniaParser(bad_lexer.scan())
+    set bad_ast = bad_parser.parse()
+    set bad_semantic = QuantamaniaSemantic(bad_ast)
+    if bad_semantic.verify() == false and len(bad_semantic.errors) > 0:
+        do print "PASS undefined-name semantic diagnostic"
+    else:
+        do print "FAIL undefined-name semantic diagnostic"
+
+    set call_source = "function add(a, b):\n    return a + b\naim to main:\n    set answer = add(3, 4)\n    do print answer"
+    set call_lexer = QuantamaniaLexer(call_source)
+    set call_parser = QuantamaniaParser(call_lexer.scan())
+    set call_ast = call_parser.parse()
+    set call_semantic = QuantamaniaSemantic(call_ast)
+    set call_valid = call_semantic.verify()
+    set call_generator = QuantamaniaCodeGenerator()
+    set call_code = call_generator.generate(call_ast)
+    set call_machine = QuantamaniaVM(call_code)
+    if call_valid and len(call_parser.errors) == 0 and len(call_generator.errors) == 0 and call_machine.execute() == 0 and call_machine.memory["answer"] == 7:
+        do print "PASS function call and return bytecode"
+    else:
+        do print "FAIL function call and return bytecode"
+        for error in call_parser.errors:
+            do print error
+        for error in call_semantic.errors:
+            do print error
+        for error in call_generator.errors:
+            do print error
+        for error in call_machine.errors:
+            do print error
+
+    set recursive_source = "function factorial(n):\n    if n <= 1:\n        return 1\n    else:\n        return n * factorial(n - 1)\naim to main:\n    set answer = factorial(5)\n    do print answer"
+    set recursive_lexer = QuantamaniaLexer(recursive_source)
+    set recursive_parser = QuantamaniaParser(recursive_lexer.scan())
+    set recursive_ast = recursive_parser.parse()
+    set recursive_semantic = QuantamaniaSemantic(recursive_ast)
+    set recursive_valid = recursive_semantic.verify()
+    set recursive_generator = QuantamaniaCodeGenerator()
+    set recursive_code = recursive_generator.generate(recursive_ast)
+    set recursive_machine = QuantamaniaVM(recursive_code)
+    if recursive_valid and len(recursive_parser.errors) == 0 and len(recursive_generator.errors) == 0 and recursive_machine.execute() == 0 and recursive_machine.memory["answer"] == 120:
+        do print "PASS recursive function frames and return"
+    else:
+        do print "FAIL recursive function frames and return"
+        for error in recursive_parser.errors:
+            do print error
+        for error in recursive_semantic.errors:
+            do print error
+        for error in recursive_generator.errors:
+            do print error
+        for error in recursive_machine.errors:
+            do print error

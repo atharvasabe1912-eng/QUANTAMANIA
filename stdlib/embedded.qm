@@ -1,0 +1,156 @@
+# Embedded systems helpers (v0.47). Register/buffer math abstractions, not an RTOS/HAL.
+namespace embedded:
+    function reg_set_bit(value: number, bit: number) -> number:
+        if sys.bit_set(value, bit):
+            return value
+        else:
+            return value + (2 ^ bit)
+
+    function reg_clear_bit(value: number, bit: number) -> number:
+        if sys.bit_set(value, bit):
+            return value - (2 ^ bit)
+        else:
+            return value
+
+    function reg_toggle_bit(value: number, bit: number) -> number:
+        if sys.bit_set(value, bit):
+            return value - (2 ^ bit)
+        else:
+            return value + (2 ^ bit)
+
+    function reg_keep_low_bits(value: number, width: number) -> number:
+        return hdl.mask_bits(value, width)
+
+    function peripheral_offset(base: number, index: number, stride: number) -> number:
+        return base + index * stride
+
+    function baud_divisor(clock_hz: number, baud: number) -> number:
+        if baud <= 0:
+            return 0
+        return clock_hz / baud
+
+    function ring_full(head: number, tail: number, capacity: number) -> boolean:
+        return sys.ring_index(head + 1, capacity) == sys.ring_index(tail, capacity)
+
+    function ring_empty(head: number, tail: number, capacity: number) -> boolean:
+        return sys.ring_index(head, capacity) == sys.ring_index(tail, capacity)
+
+    function pwm_duty_counts(period: number, duty_percent: number) -> real:
+        set clamped = math.clamp(duty_percent, 0.0, 100.0)
+        return (period * clamped) / 100.0
+
+    function ring_advance(index: number, capacity: number) -> number:
+        return sys.ring_index(index + 1, capacity)
+
+    function reg_read_field(value: number, shift: number, width: number) -> number:
+        set result = 0
+        set i = 0
+        set place = 1
+        while i < width:
+            if sys.bit_set(value, shift + i):
+                result = result + place
+            place = place * 2
+            i = i + 1
+        return result
+
+    function timer_ticks_ms(clock_hz: number, ms: number) -> number:
+        if ms <= 0:
+            return 0
+        return (clock_hz / 1000) * ms
+
+    function clamp_duty_percent(duty: real) -> real:
+        return math.clamp(duty, 0.0, 100.0)
+
+    function adc_percent(value: number, max_value: number) -> real:
+        if max_value <= 0:
+            return 0.0
+        return (value * 100.0) / max_value
+
+    function gpio_high(value: number) -> boolean:
+        return value != 0
+
+    function gpio_low(value: number) -> boolean:
+        return value == 0
+
+    function duty_from_ratio(on_ticks: number, period: number) -> real:
+        if period <= 0:
+            return 0.0
+        return (on_ticks * 100.0) / period
+
+    function map_linear(x: real, in_min: real, in_max: real, out_min: real, out_max: real) -> real:
+        set denom = in_max - in_min
+        if denom == 0.0:
+            return out_min
+        set t = (x - in_min) / denom
+        return out_min + t * (out_max - out_min)
+
+    function saturating_add(a: number, b: number, max_value: number) -> number:
+        set total = a + b
+        if total > max_value:
+            return max_value
+        else:
+            return total
+
+    function adc_voltage(value: number, max_value: number, ref_voltage: real) -> real:
+        if max_value <= 0:
+            return 0.0
+        return (value * ref_voltage) / max_value
+
+    function timer_prescaler(clock_hz: number, target_hz: number) -> number:
+        if target_hz <= 0:
+            return 0
+        return clock_hz / target_hz
+
+    function pwm_period_ticks(clock_hz: number, pwm_hz: number) -> number:
+        if pwm_hz <= 0:
+            return 0
+        return clock_hz / pwm_hz
+
+    function watchdog_reload(timeout_ms: number, tick_hz: number) -> number:
+        if timeout_ms <= 0:
+            return 0
+        return (tick_hz / 1000) * timeout_ms
+
+    function adc_from_voltage(voltage: real, ref_voltage: real, max_value: number) -> real:
+        if ref_voltage <= 0.0:
+            return 0.0
+        set scaled = (voltage * max_value) / ref_voltage
+        if scaled < 0.0:
+            return 0.0
+        else:
+            if scaled > max_value:
+                return max_value * 1.0
+            else:
+                return scaled
+
+    function percent_from_duty(duty: number, period: number) -> real:
+        if period <= 0:
+            return 0.0
+        return (duty * 100.0) / period
+
+    function duty_from_percent(percent: real, period: number) -> real:
+        if period <= 0:
+            return 0.0
+        return (percent * period) / 100.0
+
+    function adc_to_percent(adc_value: real, max_value: number) -> real:
+        if max_value <= 0:
+            return 0.0
+        return (adc_value * 100.0) / max_value
+
+    function rpm_from_hz(hz: real, poles: number) -> real:
+        if poles <= 0:
+            return 0.0
+        return (hz * 120.0) / poles
+
+    function voltage_divider_ratio(r1: real, r2: real) -> real:
+        set denom = r1 + r2
+        if denom == 0.0:
+            return 0.0
+        else:
+            return r2 / denom
+
+    function duty_cycle(high_ticks: number, period_ticks: number) -> real:
+        if period_ticks <= 0:
+            return 0.0
+        return (high_ticks * 1.0) / period_ticks

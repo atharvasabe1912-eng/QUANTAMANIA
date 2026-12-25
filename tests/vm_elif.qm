@@ -1,0 +1,28 @@
+# VM regression test for elif lowering (v0.79)
+aim to main:
+    set source = "aim to main:\n    set score = 85\n    if score >= 90:\n        do print \"A\"\n    elif score >= 80:\n        do print \"B\"\n    else:\n        do print \"F\""
+    set lexer = QuantamaniaLexer(source)
+    set parser = QuantamaniaParser(lexer.scan())
+    set ast = parser.parse()
+    set semantic = QuantamaniaSemantic(ast)
+    set valid = semantic.verify()
+    set lowerer = QuantamaniaQIRLowerer()
+    set ir = lowerer.lower(ast)
+    set optimizer = QuantamaniaQIROptimizer()
+    set optimized = optimizer.optimize(ir)
+    set generator = QuantamaniaQIRBytecodeGenerator()
+    set tree_code = generator.generate(optimized)
+    set flat_selector = QuantamaniaQIRFlatInstructionSelector()
+    set flat_code = flat_selector.generate(optimized)
+    set parity = len(generator.errors) == 0 and len(flat_selector.errors) == 0 and str(tree_code) == str(flat_code)
+    set machine = QuantamaniaVM(flat_code)
+    if valid and len(parser.errors) == 0 and parity and machine.execute() == 0:
+        do print "PASS VM elif parity"
+    else:
+        do print "FAIL VM elif parity"
+        for error in generator.errors:
+            do print error
+        for error in flat_selector.errors:
+            do print error
+        for error in machine.errors:
+            do print error

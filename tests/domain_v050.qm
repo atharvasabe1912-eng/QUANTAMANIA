@@ -1,0 +1,25 @@
+# v0.50 regression: additional cross-domain helpers (native)
+aim to main:
+    do print sys.align_down(13, 8)
+    if sys.is_aligned(16, 8):
+        do print "aligned"
+    if sys.is_aligned(13, 8):
+        do print "bad"
+    else:
+        do print "not aligned"
+
+    do print math.inverse_lerp(0.0, 10.0, 5.0)
+    do print math.step_edge(1.0, 0.5)
+    do print math.step_edge(1.0, 1.5)
+
+    do print ml.clip(5.0, 0.0, 1.0)
+    do print ml.abs_error(3.0, 5.0)
+
+    do print hdl.nand_bit(1, 1)
+    do print hdl.nor_bit(0, 0)
+    do print hdl.xnor_bit(1, 1)
+    do print hdl.xnor_bit(1, 0)
+
+    do print collections.product(vector([2.0, 3.0, 4.0]))
+    do print collections.index_of(vector([10.0, 20.0, 30.0]), 20.0)
+    do print collections.index_of(vector([10.0, 20.0, 30.0]), 25.0)

@@ -1,0 +1,11 @@
+# v0.119 native regression: game scalar direction/distance/tolerance helpers.
+aim to main:
+    do print game.direction1d(2.0, 5.0)
+    do print game.direction1d(5.0, 2.0)
+    do print game.direction1d(3.0, 3.0)
+    do print game.manhattan_distance2d(1.5, 2.0, 4.0, 2.25)
+    do print game.manhattan_distance2d(3.25, 1.0, 1.0, 2.5)
+    do print game.chebyshev_distance2d(1.5, 2.0, 4.0, 2.25)
+    do print game.chebyshev_distance2d(3.25, 1.0, 1.0, 2.5)
+    do print game.within_tolerance(1.2, 1.3, 0.15)
+    do print game.within_tolerance(1.2, 1.3, 0.05)

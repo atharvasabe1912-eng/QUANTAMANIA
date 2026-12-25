@@ -1,0 +1,669 @@
+# Quantamania recursive-descent statement parser and AST builder
+# Blocks are recovered from token source columns (indentation).
+
+class ASTNode:
+    init(kind, value):
+        set this.kind = kind
+        set this.value = value
+        set this.children = []
+        set this.line = 0
+        set this.column = 0
+        set this.type_name = "unknown"
+
+    method add_child(node):
+        this.children.append(node)
+
+class QuantamaniaParser:
+    init(tokens):
+        set this.tokens = tokens
+        set this.position = 0
+        set this.errors = []
+
+    method current():
+        if this.position >= len(this.tokens):
+            return this.tokens[len(this.tokens) - 1]
+        return this.tokens[this.position]
+
+    method peek(offset):
+        set index = this.position + offset
+        if index >= len(this.tokens):
+            return this.tokens[len(this.tokens) - 1]
+        return this.tokens[index]
+
+    method advance():
+        set token = this.current()
+        if token.kind != "EOF":
+            this.position = this.position + 1
+        return token
+
+    method match(value):
+        if this.current().value == value:
+            this.advance()
+            return true
+        return false
+
+    method expect(value, message):
+        if this.match(value):
+            return true
+        this.errors.append(message + " at line " + str(this.current().line))
+        return false
+
+    method skip_newlines():
+        while this.current().kind == "NEWLINE":
+            this.advance()
+
+    method make_node(kind, value, token):
+        set node = ASTNode(kind, value)
+        set node.line = token.line
+        set node.column = token.column
+        return node
+
+    method precedence(operator):
+        if operator == "or":
+            return 1
+        if operator == "xor":
+            return 2
+        if operator == "and":
+            return 3
+        if operator == "in" or operator == "not in" or operator == "==" or operator == "!=" or operator == "<" or operator == ">" or operator == "<=" or operator == ">=":
+            return 4
+        if operator == "|":
+            return 5
+        if operator == "bxor":
+            return 6
+        if operator == "&":
+            return 7
+        if operator == "<<" or operator == ">>":
+            return 8
+        if operator == "+" or operator == "-":
+            return 9
+        if operator == "*" or operator == "/" or operator == "%":
+            return 10
+        if operator == "^":
+            return 11
+        return 0
+
+    method parse_primary():
+        set token = this.advance()
+        if token.value == "cpp":
+            set cpp_kind = this.advance()
+            if cpp_kind.value == "expr":
+                set cpp_token = this.advance()
+                if cpp_token.kind != "STRING":
+                    this.errors.append("Expected a string literal after 'cpp expr' at line " + str(cpp_token.line))
+                    return this.make_node("ERROR", cpp_token.value, cpp_token)
+                return this.make_node("CPP_EXPR", cpp_token.value, cpp_token)
+            this.errors.append("Expected 'expr' after 'cpp' in an expression at line " + str(cpp_kind.line))
+            return this.make_node("ERROR", cpp_kind.value, cpp_kind)
+        if token.value == "new":
+            set class_token = this.advance()
+            if class_token.kind != "IDENTIFIER":
+                this.errors.append("Expected a class name after 'new' at line " + str(class_token.line))
+                return this.make_node("ERROR", class_token.value, class_token)
+            set new_node = this.make_node("CALL", "new", token)
+            new_node.add_child(this.make_node("NAME", "new", token))
+            new_node.add_child(this.make_node("NAME", class_token.value, class_token))
+            this.expect("(", "Expected '(' after class name in 'new' expression")
+            if this.current().value != ")":
+                new_node.add_child(this.parse_expression(1))
+                while this.match(","):
+                    new_node.add_child(this.parse_expression(1))
+            this.expect(")", "Expected ')' after constructor arguments")
+            return new_node
+        if token.kind == "NUMBER":
+            return this.make_node("NUMBER", token.value, token)
+        if token.kind == "STRING":
+            return this.make_node("STRING", token.value, token)
+        if token.value == "true" or token.value == "false":
+            return this.make_node("BOOLEAN", token.value, token)
+        if token.kind == "IDENTIFIER" or token.value == "this":
+            return this.make_node("NAME", token.value, token)
+        if token.value == "(":
+            set expression = this.parse_expression(1)
+            this.expect(")", "Expected ')' after expression")
+            return expression
+        if token.value == "[":
+            set array = this.make_node("ARRAY", "", token)
+            if this.current().value != "]":
+                array.add_child(this.parse_expression(1))
+                while this.match(","):
+                    if this.current().value != "]":
+                        array.add_child(this.parse_expression(1))
+            this.expect("]", "Expected ']' after array")
+            return array
+        this.errors.append("Expected expression at line " + str(token.line))
+        return this.make_node("ERROR", token.value, token)
+
+    method parse_unary():
+        if this.current().value == "-" or this.current().value == "not" or this.current().value == "~":
+            set token = this.advance()
+            set node = this.make_node("UNARY", token.value, token)
+            node.add_child(this.parse_unary())
+            return node
+        return this.parse_postfix()
+
+    method parse_postfix():
+        set expression = this.parse_primary()
+        while true:
+            if this.match("("):
+                set call = ASTNode("CALL", "")
+                call.add_child(expression)
+                if this.current().value != ")":
+                    call.add_child(this.parse_expression(1))
+                    while this.match(","):
+                        call.add_child(this.parse_expression(1))
+                this.expect(")", "Expected ')' after arguments")
+                set expression = call
+            else:
+                if this.match("["):
+                    set index = ASTNode("INDEX", "")
+                    index.add_child(expression)
+                    index.add_child(this.parse_expression(1))
+                    this.expect("]", "Expected ']' after index")
+                    set expression = index
+                else:
+                    if this.match("."):
+                        set member_token = this.advance()
+                        set member = this.make_node("MEMBER", member_token.value, member_token)
+                        member.add_child(expression)
+                        set expression = member
+                    else:
+                        break
+        return expression
+
+    method parse_expression(minimum):
+        set left = this.parse_unary()
+        set continue_binary = true
+        while continue_binary:
+            set operator = ""
+            set operator_token = this.current()
+            if this.current().value == "not" and this.peek(1).value == "in" and this.precedence("not in") >= minimum:
+                this.advance()
+                set operator_token = this.advance()
+                set operator = "not in"
+            else:
+                if (this.current().kind == "OPERATOR" or this.current().value == "in") and this.precedence(this.current().value) >= minimum:
+                    set operator_token = this.advance()
+                    set operator = operator_token.value
+                else:
+                    set continue_binary = false
+            if continue_binary:
+                set next_minimum = this.precedence(operator) + 1
+                set right = this.parse_expression(next_minimum)
+                set parent = this.make_node("BINARY", operator, operator_token)
+                parent.add_child(left)
+                parent.add_child(right)
+                set left = parent
+        return left
+
+    method finish_header():
+        this.expect(":", "Expected ':' after statement header")
+        if this.current().kind == "NEWLINE":
+            this.advance()
+
+    method valid_cpp_symbol(text):
+        if len(text) == 0:
+            return false
+        set index = 0
+        if text[0] == ":":
+            if len(text) < 3 or text[1] != ":":
+                return false
+            set index = 2
+        set expect_name = true
+        while index < len(text):
+            set ch = text[index]
+            if ch == ":":
+                if index + 1 >= len(text) or text[index + 1] != ":" or expect_name:
+                    return false
+                set expect_name = true
+                set index = index + 2
+            else:
+                if expect_name:
+                    if not (ch.isalpha() or ch == "_"):
+                        return false
+                else:
+                    if not (ch.isalnum() or ch == "_"):
+                        return false
+                set expect_name = false
+                set index = index + 1
+        return not expect_name
+
+    method parse_block(parent_indent):
+        set block = ASTNode("BLOCK", "")
+        this.skip_newlines()
+        while this.current().kind != "EOF" and this.current().column > parent_indent:
+            set before = this.position
+            block.add_child(this.parse_statement())
+            this.skip_newlines()
+            if this.position == before:
+                this.errors.append("Parser made no progress at line " + str(this.current().line))
+                this.advance()
+        return block
+
+    method parse_if():
+        set token = this.advance()
+        set node = this.make_node("IF", "", token)
+        node.add_child(this.parse_expression(1))
+        this.finish_header()
+        node.add_child(this.parse_block(token.column))
+        this.skip_newlines()
+        if this.current().value == "else":
+            this.advance()
+            this.finish_header()
+            node.add_child(this.parse_block(token.column))
+        else:
+            if this.current().value == "elif":
+                node.add_child(this.parse_elif())
+        return node
+
+    method parse_elif():
+        set token = this.advance()
+        set node = this.make_node("IF", "", token)
+        node.add_child(this.parse_expression(1))
+        this.finish_header()
+        node.add_child(this.parse_block(token.column))
+        this.skip_newlines()
+        if this.current().value == "else":
+            this.advance()
+            this.finish_header()
+            node.add_child(this.parse_block(token.column))
+        else:
+            if this.current().value == "elif":
+                node.add_child(this.parse_elif())
+        return node
+
+    method parse_while():
+        set token = this.advance()
+        set node = this.make_node("WHILE", "", token)
+        node.add_child(this.parse_expression(1))
+        this.finish_header()
+        node.add_child(this.parse_block(token.column))
+        return node
+
+    method parse_for():
+        set token = this.advance()
+        set name = this.advance()
+        set node = this.make_node("FOR", name.value, token)
+        this.expect("in", "Expected 'in' in for loop")
+        node.add_child(this.parse_expression(1))
+        if this.current().value == "to":
+            this.advance()
+            node.type_name = "range"
+            node.add_child(this.parse_expression(1))
+            if this.current().value == "step":
+                this.advance()
+                node.add_child(this.parse_expression(1))
+        this.finish_header()
+        node.add_child(this.parse_block(token.column))
+        return node
+
+    method parse_repeat():
+        set token = this.advance()
+        set node = this.make_node("REPEAT", "", token)
+        node.add_child(this.parse_expression(1))
+        if this.current().value == "times":
+            this.advance()
+        this.finish_header()
+        node.add_child(this.parse_block(token.column))
+        return node
+
+    method parse_try():
+        set token = this.advance()
+        set node = this.make_node("TRY", "", token)
+        this.finish_header()
+        node.add_child(this.parse_block(token.column))
+        this.skip_newlines()
+        if this.current().value != "catch":
+            this.errors.append("try block requires a catch block at line " + str(token.line))
+            return node
+        this.advance()
+        set name = ""
+        if this.current().kind == "IDENTIFIER":
+            set name = this.current().value
+            this.advance()
+        node.value = name
+        this.expect(":", "Expected ':' after catch")
+        if this.current().kind == "NEWLINE":
+            this.advance()
+        node.add_child(this.parse_block(token.column))
+        return node
+
+    method parse_parameter():
+        set param = this.advance()
+        set node = this.make_node("PARAM", param.value, param)
+        if this.match(":"):
+            set type_token = this.advance()
+            if type_token.kind != "IDENTIFIER":
+                this.errors.append("Expected parameter type name at line " + str(type_token.line))
+            else:
+                node.type_name = type_token.value
+        return node
+
+    method parse_function():
+        set token = this.advance()
+        set name = this.advance()
+        set node = this.make_node("FUNCTION", name.value, token)
+        this.expect("(", "Expected '(' after function name")
+        if this.current().value != ")":
+            node.add_child(this.parse_parameter())
+            while this.match(","):
+                node.add_child(this.parse_parameter())
+        this.expect(")", "Expected ')' after parameters")
+        if this.match("->"):
+            set return_type_token = this.advance()
+            if return_type_token.kind != "IDENTIFIER":
+                this.errors.append("Expected return type name at line " + str(return_type_token.line))
+            else:
+                node.type_name = return_type_token.value
+        this.finish_header()
+        node.add_child(this.parse_block(token.column))
+        return node
+
+    method parse_ffi():
+        set token = this.advance()
+        set name = this.advance()
+        if name.kind != "IDENTIFIER":
+            this.errors.append("Expected FFI function name at line " + str(name.line))
+        set node = this.make_node("FUNCTION", name.value, token)
+        this.expect("(", "Expected '(' after FFI function name")
+        if this.current().value != ")":
+            node.add_child(this.parse_parameter())
+            while this.match(","):
+                node.add_child(this.parse_parameter())
+        this.expect(")", "Expected ')' after FFI parameters")
+        if this.match("->"):
+            set return_type_token = this.advance()
+            if return_type_token.kind != "IDENTIFIER":
+                this.errors.append("Expected return type name at line " + str(return_type_token.line))
+            else:
+                node.type_name = return_type_token.value
+        else:
+            this.errors.append("FFI declarations require an explicit return type at line " + str(token.line))
+        set external_token = this.advance()
+        if external_token.value != "external":
+            this.errors.append("Expected 'external' in FFI declaration at line " + str(external_token.line))
+        set symbol_token = this.advance()
+        if symbol_token.kind != "STRING":
+            this.errors.append("Expected a C++ symbol string after 'external' at line " + str(symbol_token.line))
+        else:
+            if this.valid_cpp_symbol(symbol_token.value) == false:
+                this.errors.append("Invalid external C++ symbol at line " + str(symbol_token.line))
+        set param_index = 0
+        while param_index < len(node.children):
+            if node.children[param_index].type_name == "unknown":
+                this.errors.append("FFI parameters require explicit types at line " + str(node.children[param_index].line))
+            set param_index = param_index + 1
+        set arguments = ""
+        set index = 0
+        while index < len(node.children):
+            if index > 0:
+                set arguments = arguments + ", "
+            set arguments = arguments + node.children[index].value
+            set index = index + 1
+        set block = this.make_node("BLOCK", "", token)
+        set return_node = this.make_node("RETURN", "", symbol_token)
+        set call_node = this.make_node("CPP_EXPR", symbol_token.value + "(" + arguments + ")", symbol_token)
+        return_node.add_child(call_node)
+        block.add_child(return_node)
+        node.add_child(block)
+        if this.current().kind == "NEWLINE":
+            this.advance()
+        return node
+
+    method parse_import():
+        set token = this.advance()
+        set path_token = this.advance()
+        if path_token.kind != "STRING":
+            this.errors.append("Expected a string literal after 'import' at line " + str(path_token.line))
+            return this.make_node("ERROR", path_token.value, path_token)
+        if path_token.value.find("|") >= 0 or path_token.value.find("\n") >= 0:
+            this.errors.append("Import path must be one line without '|' at line " + str(path_token.line))
+            return this.make_node("ERROR", path_token.value, path_token)
+        set node = this.make_node("IMPORT", path_token.value, token)
+        if this.current().kind == "NEWLINE":
+            this.advance()
+        return node
+
+    method parse_class():
+        set token = this.advance()
+        set name = this.advance()
+        set class_value = name.value
+        set has_parent = false
+        if this.match("extends"):
+            set parent = this.advance()
+            class_value = name.value + ":" + parent.value
+            set has_parent = true
+        if this.match("implements"):
+            set implementation = this.advance()
+            if has_parent:
+                this.errors.append("A class cannot use extends and implements together at line " + str(token.line))
+            else:
+                class_value = name.value + "::" + implementation.value
+        set node = this.make_node("CLASS", class_value, token)
+        this.finish_header()
+        node.add_child(this.parse_block(token.column))
+        return node
+
+    method parse_interface_method():
+        set token = this.current()
+        if token.value != "method":
+            this.errors.append("Interfaces can contain only method signatures at line " + str(token.line))
+            this.advance()
+            return null
+        this.advance()
+        set method_name = this.advance()
+        set node = this.make_node("METHOD", method_name.value, token)
+        this.expect("(", "Expected '(' after interface method name")
+        if this.current().value != ")":
+            node.add_child(this.parse_parameter())
+            while this.match(","):
+                node.add_child(this.parse_parameter())
+        this.expect(")", "Expected ')' after interface method parameters")
+        if this.match("->"):
+            set return_type_token = this.advance()
+            if return_type_token.kind != "IDENTIFIER":
+                this.errors.append("Expected return type name at line " + str(return_type_token.line))
+            else:
+                node.type_name = return_type_token.value
+        else:
+            this.errors.append("Interface methods require an explicit return type at line " + str(token.line))
+        if this.current().kind == "NEWLINE":
+            this.advance()
+        return node
+
+    method parse_interface():
+        set token = this.advance()
+        set name = this.advance()
+        if name.kind != "IDENTIFIER":
+            this.errors.append("Expected interface name at line " + str(name.line))
+        set node = this.make_node("INTERFACE", name.value, token)
+        this.finish_header()
+        set body = ASTNode("BLOCK", "")
+        this.skip_newlines()
+        while this.current().kind != "EOF" and this.current().column > token.column:
+            set signature = this.parse_interface_method()
+            if signature != null:
+                body.add_child(signature)
+            this.skip_newlines()
+        node.add_child(body)
+        return node
+
+    method parse_namespace():
+        set token = this.advance()
+        set name = this.advance()
+        if name.kind != "IDENTIFIER":
+            this.errors.append("Expected namespace name at line " + str(name.line))
+        set node = this.make_node("NAMESPACE", name.value, token)
+        this.finish_header()
+        node.add_child(this.parse_block(token.column))
+        return node
+
+    method parse_method():
+        set token = this.advance()
+        if token.value == "init":
+            set method_name = "__init__"
+        else:
+            set method_name = this.advance().value
+        set node = this.make_node("METHOD", method_name, token)
+        this.expect("(", "Expected '(' after method name")
+        if this.current().value != ")":
+            node.add_child(this.parse_parameter())
+            while this.match(","):
+                node.add_child(this.parse_parameter())
+        this.expect(")", "Expected ')' after method parameters")
+        if this.match("->"):
+            set return_type_token = this.advance()
+            if return_type_token.kind != "IDENTIFIER":
+                this.errors.append("Expected return type name at line " + str(return_type_token.line))
+            else:
+                node.type_name = return_type_token.value
+        this.finish_header()
+        node.add_child(this.parse_block(token.column))
+        return node
+
+    method parse_statement():
+        this.skip_newlines()
+        set token = this.current()
+        if token.value == "cpp":
+            this.advance()
+            set cpp_kind = this.advance()
+            if cpp_kind.value == "include" or cpp_kind.value == "code":
+                set cpp_token = this.advance()
+                if cpp_token.kind != "STRING":
+                    this.errors.append("Expected a string literal after 'cpp " + cpp_kind.value + "' at line " + str(cpp_token.line))
+                    return this.make_node("ERROR", cpp_token.value, cpp_token)
+                if cpp_kind.value == "include":
+                    return this.make_node("CPP_INCLUDE", cpp_token.value, cpp_token)
+                return this.make_node("CPP_CODE", cpp_token.value, cpp_token)
+            this.errors.append("Expected 'include' or 'code' after 'cpp' at line " + str(cpp_kind.line))
+            return this.make_node("ERROR", cpp_kind.value, cpp_kind)
+        if token.value == "set":
+            this.advance()
+            set target = this.parse_postfix()
+            set node = this.make_node("DECLARE", "", token)
+            node.add_child(target)
+            if this.match(":"):
+                set type_token = this.advance()
+                if type_token.kind != "IDENTIFIER":
+                    this.errors.append("Expected variable type name at line " + str(type_token.line))
+                else:
+                    node.type_name = type_token.value
+            if this.match("="):
+                node.add_child(this.parse_expression(1))
+            else:
+                this.errors.append("Expected '=' in variable declaration at line " + str(token.line))
+            return node
+        if token.value == "do":
+            this.advance()
+            if this.match("print"):
+                set node = this.make_node("PRINT", "", token)
+                node.add_child(this.parse_expression(1))
+                return node
+            set node = this.make_node("EXPR_STMT", "", token)
+            node.add_child(this.parse_expression(1))
+            return node
+        if token.value == "if":
+            return this.parse_if()
+        if token.value == "while":
+            return this.parse_while()
+        if token.value == "for":
+            return this.parse_for()
+        if token.value == "repeat":
+            return this.parse_repeat()
+        if token.value == "try":
+            return this.parse_try()
+        if token.value == "throw":
+            this.advance()
+            set node = this.make_node("THROW", "", token)
+            if this.current().kind == "NEWLINE" or this.current().kind == "EOF":
+                this.errors.append("throw requires a message expression at line " + str(token.line))
+            else:
+                node.add_child(this.parse_expression(1))
+            return node
+        if token.value == "assert":
+            this.advance()
+            set node = this.make_node("ASSERT", "", token)
+            if this.current().kind == "NEWLINE" or this.current().kind == "EOF":
+                this.errors.append("assert requires a condition expression at line " + str(token.line))
+            else:
+                node.add_child(this.parse_expression(1))
+            return node
+        if token.value == "break":
+            this.advance()
+            return this.make_node("BREAK", "", token)
+        if token.value == "continue":
+            this.advance()
+            return this.make_node("CONTINUE", "", token)
+        if token.value == "import":
+            return this.parse_import()
+        if token.value == "ffi":
+            return this.parse_ffi()
+        if token.value == "function":
+            return this.parse_function()
+        if token.value == "class":
+            return this.parse_class()
+        if token.value == "interface":
+            return this.parse_interface()
+        if token.value == "namespace":
+            return this.parse_namespace()
+        if token.value == "method" or token.value == "init":
+            return this.parse_method()
+        if token.value == "super":
+            this.advance()
+            set call = this.make_node("CALL", "super", token)
+            call.add_child(this.make_node("NAME", "super", token))
+            this.expect("(", "Expected '(' after 'super'")
+            if this.current().value != ")":
+                call.add_child(this.parse_expression(1))
+                while this.match(","):
+                    call.add_child(this.parse_expression(1))
+            this.expect(")", "Expected ')' after parent constructor arguments")
+            set node = this.make_node("EXPR_STMT", "", token)
+            node.add_child(call)
+            return node
+        if token.value == "return":
+            this.advance()
+            set node = this.make_node("RETURN", "", token)
+            if this.current().kind != "NEWLINE" and this.current().kind != "EOF":
+                node.add_child(this.parse_expression(1))
+            return node
+        if token.value == "aim":
+            this.advance()
+            this.expect("to", "Expected 'to' after aim")
+            set entry = this.advance()
+            set node = this.make_node("ENTRY", entry.value, token)
+            this.finish_header()
+            node.add_child(this.parse_block(token.column))
+            return node
+        if token.kind == "IDENTIFIER":
+            set expression = this.parse_expression(1)
+            set compound = this.current().value
+            if compound == "+=" or compound == "-=" or compound == "*=" or compound == "/=" or compound == "%=" or compound == "&=" or compound == "|=" or compound == "bxor=" or compound == "<<=" or compound == ">>=":
+                this.advance()
+                set node = ASTNode("ASSIGN", compound)
+                node.add_child(expression)
+                node.add_child(this.parse_expression(1))
+                return node
+            if this.match("="):
+                set node = ASTNode("ASSIGN", "")
+                node.add_child(expression)
+                node.add_child(this.parse_expression(1))
+                return node
+            set node = ASTNode("EXPR_STMT", "")
+            node.add_child(expression)
+            return node
+        set bad = this.advance()
+        this.errors.append("Unexpected token '" + bad.value + "' at line " + str(bad.line))
+        return ASTNode("ERROR", bad.value)
+
+    method parse():
+        set root = ASTNode("PROGRAM", "")
+        this.skip_newlines()
+        while this.current().kind != "EOF":
+            set before = this.position
+            root.add_child(this.parse_statement())
+            this.skip_newlines()
+            if this.position == before:
+                this.errors.append("Parser made no progress at line " + str(this.current().line))
+                this.advance()
+        return root

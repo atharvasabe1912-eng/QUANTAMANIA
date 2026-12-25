@@ -1,0 +1,35 @@
+# v0.51 regression: additional cross-domain helpers (native)
+aim to main:
+    do print vfx.lerp_scalar(0.0, 10.0, 1.5)
+    do print vfx.lerp_scalar(0.0, 10.0, 0.25)
+    do print vfx.clamp_color(vector([1.5, -0.2, 0.5]))
+
+    do print game.step_toward_scalar(1.0, 5.0, 2.0)
+    do print game.step_toward_scalar(5.0, 1.0, 2.0)
+    do print game.step_toward_scalar(4.0, 5.0, 2.0)
+    if game.is_alive(1.0):
+        do print "alive"
+    if game.is_alive(0.0):
+        do print "bad alive"
+    else:
+        do print "dead"
+
+    do print nano.current_from_vr(10.0, 2.0)
+    do print nano.current_from_vr(10.0, 0.0)
+    do print nano.power_vi(2.0, 3.0)
+
+    do print embedded.adc_percent(512, 1024)
+    if embedded.gpio_high(1):
+        do print "high"
+    if embedded.gpio_high(0):
+        do print "bad high"
+    else:
+        do print "low"
+
+    do print security.mask_high_nibble(45)
+    if security.is_all_ones_byte(255):
+        do print "all ones"
+    if security.is_all_ones_byte(254):
+        do print "bad all ones"
+    else:
+        do print "not all ones"

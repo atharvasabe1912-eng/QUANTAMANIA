@@ -1,0 +1,164 @@
+aim to main:
+    set straight_code = [["LOAD_CONST", 2], ["LOAD_CONST", 3], ["ADD", 0], ["STORE", "answer"], ["LOAD_NAME", "answer"], ["PRINT", 0], ["HALT", 0]]
+    set straight_cfg = QuantamaniaBytecodeCFG()
+    if straight_cfg.build(straight_code):
+        set builder = QuantamaniaExplicitValueIRBuilder()
+        set explicit_ir = builder.lower(straight_code, straight_cfg)
+        if explicit_ir != null and explicit_ir.verify() and len(explicit_ir.values) == 4 and len(explicit_ir.blocks[0].instructions) == 7:
+            do print "PASS EVIR lowers straight-line stack bytecode into explicit values"
+        else:
+            do print "FAIL EVIR straight-line lowering"
+            for error in builder.errors:
+                do print error
+        if explicit_ir != null and "%3 = LOAD_NAME" in explicit_ir.dump():
+            do print "PASS EVIR dump exposes explicit value identifiers"
+        else:
+            do print "FAIL EVIR explicit dump"
+        set pipeline_generator = QuantamaniaQIRBytecodeGenerator()
+        pipeline_generator.cfg = straight_cfg
+        set pipeline_ir = pipeline_generator.lower_explicit_value_ir(straight_code)
+        if pipeline_ir != null and pipeline_generator.explicit_ir.verify():
+            do print "PASS QIR bytecode generator exposes explicit-value lowering"
+        else:
+            do print "FAIL EVIR generator integration"
+        if explicit_ir != null:
+            set saved_operand = explicit_ir.blocks[0].instructions[2].operands[0]
+            explicit_ir.blocks[0].instructions[2].operands[0] = 999
+            if explicit_ir.verify() == false:
+                do print "PASS EVIR verifier rejects undefined operands"
+            else:
+                do print "FAIL EVIR verifier accepted undefined operand"
+            explicit_ir.blocks[0].instructions[2].operands[0] = saved_operand
+    else:
+        do print "FAIL EVIR straight-line CFG rejected"
+
+    set branch_code = [["LOAD_CONST", true], ["JUMP_IF_FALSE", 4], ["LOAD_CONST", 10], ["JUMP", 5], ["LOAD_CONST", 20], ["PRINT", 0], ["HALT", 0]]
+    set branch_cfg = QuantamaniaBytecodeCFG()
+    if branch_cfg.build(branch_code):
+        set branch_builder = QuantamaniaExplicitValueIRBuilder()
+        set branch_ir = branch_builder.lower(branch_code, branch_cfg)
+        set join_source = branch_cfg.instruction_to_block[5]
+        set join_ir_id = branch_builder.block_map[join_source]
+        if branch_ir != null and branch_ir.verify() and len(branch_ir.blocks[join_ir_id].parameters) == 1:
+            do print "PASS EVIR creates a stack parameter at a diamond join"
+        else:
+            do print "FAIL EVIR diamond join parameter"
+            for error in branch_builder.errors:
+                do print error
+        if branch_ir != null and len(branch_ir.blocks[0].edges) == 2 and len(branch_ir.blocks[1].edges[0].arguments) == 1 and len(branch_ir.blocks[2].edges[0].arguments) == 1:
+            do print "PASS EVIR edges carry explicit incoming values"
+        else:
+            do print "FAIL EVIR edge arguments"
+        if branch_ir != null:
+            set saved_edge_value = branch_ir.blocks[1].edges[0].arguments[0]
+            branch_ir.blocks[1].edges[0].arguments.pop()
+            if branch_ir.verify() == false:
+                do print "PASS EVIR verifier rejects edge argument arity mismatch"
+            else:
+                do print "FAIL EVIR verifier accepted edge arity mismatch"
+            branch_ir.blocks[1].edges[0].arguments.append(saved_edge_value)
+    else:
+        do print "FAIL EVIR branch CFG rejected"
+
+    set loop_code = [["LOAD_CONST", 0], ["STORE", "i"], ["LOAD_NAME", "i"], ["LOAD_CONST", 3], ["LT", 0], ["JUMP_IF_FALSE", 10], ["LOAD_NAME", "i"], ["LOAD_CONST", 1], ["ADD", 0], ["STORE", "i"], ["JUMP", 2], ["HALT", 0]]
+    set loop_cfg = QuantamaniaBytecodeCFG()
+    if loop_cfg.build(loop_code):
+        set loop_builder = QuantamaniaExplicitValueIRBuilder()
+        set loop_ir = loop_builder.lower(loop_code, loop_cfg)
+        set header_ir_id = loop_builder.block_map[loop_cfg.instruction_to_block[2]]
+        set backedge_source = loop_builder.block_map[loop_cfg.instruction_to_block[10]]
+        set found_backedge = false
+        if loop_ir != null:
+            for edge in loop_ir.blocks[backedge_source].edges:
+                if edge.target == header_ir_id:
+                    found_backedge = true
+        if loop_ir != null and loop_ir.verify() and found_backedge:
+            do print "PASS EVIR preserves loop backedges"
+        else:
+            do print "FAIL EVIR loop conversion"
+            for error in loop_builder.errors:
+                do print error
+    else:
+        do print "FAIL EVIR loop CFG rejected"
+
+    set unreachable_code = [["JUMP", 2], ["LOAD_CONST", 99], ["HALT", 0]]
+    set unreachable_cfg = QuantamaniaBytecodeCFG()
+    if unreachable_cfg.build(unreachable_code):
+        set unreachable_builder = QuantamaniaExplicitValueIRBuilder()
+        set unreachable_ir = unreachable_builder.lower(unreachable_code, unreachable_cfg)
+        if unreachable_ir != null and unreachable_ir.verify() and len(unreachable_ir.blocks) == 2:
+            do print "PASS EVIR omits unreachable CFG blocks and remaps edges"
+        else:
+            do print "FAIL EVIR unreachable block handling"
+            for error in unreachable_builder.errors:
+                do print error
+    else:
+        do print "FAIL EVIR unreachable CFG rejected"
+
+    set call_code = [["LOAD_CONST", 7], ["CALL", [4, ["x"]]], ["PRINT", 0], ["HALT", 0], ["LOAD_NAME", "x"], ["RETURN", 0]]
+    set call_cfg = QuantamaniaBytecodeCFG()
+    if call_cfg.build(call_code):
+        set call_builder = QuantamaniaExplicitValueIRBuilder()
+        set call_ir = call_builder.lower(call_code, call_cfg)
+        set caller_continuation = call_builder.block_map[call_cfg.instruction_to_block[2]]
+        if call_ir != null and call_ir.verify() and len(call_ir.blocks[caller_continuation].parameters) == 1:
+            do print "PASS EVIR preserves call results across caller continuation"
+        else:
+            do print "FAIL EVIR function call lowering"
+            for error in call_builder.errors:
+                do print error
+    else:
+        do print "FAIL EVIR call CFG rejected"
+
+    set iterator_code = [["LOAD_CONST", [1, 2]], ["ITER_INIT", "item"], ["ITER_NEXT", ["item", 5]], ["STORE", "item"], ["JUMP", 2], ["HALT", 0]]
+    set iterator_cfg = QuantamaniaBytecodeCFG()
+    if iterator_cfg.build(iterator_code):
+        set iterator_builder = QuantamaniaExplicitValueIRBuilder()
+        set iterator_ir = iterator_builder.lower(iterator_code, iterator_cfg)
+        set iterator_source = iterator_builder.block_map[iterator_cfg.instruction_to_block[2]]
+        set iterator_body = iterator_builder.block_map[iterator_cfg.instruction_to_block[3]]
+        set iterator_exit = iterator_builder.block_map[iterator_cfg.instruction_to_block[5]]
+        set body_has_item = false
+        set exit_has_no_item = false
+        if iterator_ir != null:
+            for edge in iterator_ir.blocks[iterator_source].edges:
+                if edge.target == iterator_body and len(edge.arguments) == 1:
+                    body_has_item = true
+                if edge.target == iterator_exit and len(edge.arguments) == 0:
+                    exit_has_no_item = true
+        if iterator_ir != null and iterator_ir.verify() and body_has_item and exit_has_no_item:
+            do print "PASS EVIR models iterator next value on the body edge only"
+        else:
+            do print "FAIL EVIR iterator edge values"
+            for error in iterator_builder.errors:
+                do print error
+    else:
+        do print "FAIL EVIR iterator CFG rejected"
+
+    set repeat_code = [["LOAD_CONST", 3], ["REPEAT_INIT", "count"], ["REPEAT_NEXT", ["count", 4]], ["JUMP", 2], ["HALT", 0]]
+    set repeat_cfg = QuantamaniaBytecodeCFG()
+    if repeat_cfg.build(repeat_code):
+        set repeat_builder = QuantamaniaExplicitValueIRBuilder()
+        set repeat_ir = repeat_builder.lower(repeat_code, repeat_cfg)
+        if repeat_ir != null and repeat_ir.verify():
+            do print "PASS EVIR preserves repeat-loop control flow"
+        else:
+            do print "FAIL EVIR repeat-loop conversion"
+            for error in repeat_builder.errors:
+                do print error
+    else:
+        do print "FAIL EVIR repeat CFG rejected"
+
+    set array_code = [["LOAD_CONST", 10], ["LOAD_CONST", 20], ["BUILD_ARRAY", 2], ["STORE", "items"], ["LOAD_NAME", "items"], ["LOAD_CONST", 0], ["ARRAY_GET", 0], ["POP", 0], ["LOAD_NAME", "items"], ["ARRAY_LEN", 0], ["POP", 0], ["HALT", 0]]
+    set array_cfg = QuantamaniaBytecodeCFG()
+    if array_cfg.build(array_code):
+        set array_builder = QuantamaniaExplicitValueIRBuilder()
+        set array_ir = array_builder.lower(array_code, array_cfg)
+        if array_ir != null and array_ir.verify():
+            do print "PASS EVIR lowers array construction indexing and length"
+        else:
+            do print "FAIL EVIR array lowering"
+            for error in array_builder.errors:
+                do print error
+    else:
+        do print "FAIL EVIR array CFG rejected"

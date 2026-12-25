@@ -1,0 +1,6 @@
+# v0.25 regression: embed C++ headers, statements and expressions
+cpp include "<cmath>"
+aim to main:
+    set value = cpp expr "std::sqrt(16.0)"
+    do print value
+    cpp code "std::cout << \"raw-ok\" << std::endl;"

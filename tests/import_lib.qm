@@ -1,0 +1,4 @@
+# v0.34 import target: a small Quantamania source library
+namespace imported:
+    function triple(x: number) -> number:
+        return x * 3

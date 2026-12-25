@@ -1,0 +1,27 @@
+# v0.69 regression: additional cross-domain helpers (native)
+aim to main:
+    do print math.negate(1.75)
+
+    do print sys.abs_number(-5)
+
+    do print collections.count_above(vector([1.0, 5.0, 2.0, 6.0]), 3.0)
+
+    do print nano.power_kw(2000.0, 1.0)
+
+    if security.is_ascii_hex_digit(65):
+        do print "hex"
+    if security.is_ascii_hex_digit(71):
+        do print "bad hex"
+    else:
+        do print "not hex"
+
+    do print hdl.set_bit(0, 1)
+
+    do print embedded.voltage_divider_ratio(2.0, 3.0)
+
+    if game.has_mana(10, 5):
+        do print "has mana"
+    if game.has_mana(2, 5):
+        do print "bad mana"
+    else:
+        do print "no mana"

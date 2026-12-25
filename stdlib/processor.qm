@@ -1,0 +1,150 @@
+# Processor/CPU helpers (v0.47). Encoding and flag math primitives, not an ISA simulator.
+namespace processor:
+    function align_pc(pc: number, alignment: number) -> number:
+        return sys.align_up(pc, alignment)
+
+    function pc_next(pc: number, instruction_size: number) -> number:
+        return pc + instruction_size
+
+    function extract_field(value: number, shift: number, width: number) -> number:
+        set result = 0
+        set i = 0
+        set place = 1
+        while i < width:
+            if sys.bit_set(value, shift + i):
+                result = result + place
+            place = place * 2
+            i = i + 1
+        return result
+
+    function encode_field(field: number, shift: number) -> number:
+        return field * (2 ^ shift)
+
+    function pack_opcode(opcode: number, rd: number, funct3: number) -> number:
+        return opcode + rd * (2 ^ 7) + funct3 * (2 ^ 12)
+
+    function zero_flag(value: number) -> number:
+        if value == 0:
+            return 1
+        else:
+            return 0
+
+    function sign_flag(value: number) -> number:
+        if value < 0:
+            return 1
+        else:
+            return 0
+
+    function add_with_carry(a: number, b: number, carry_in: number) -> vector:
+        set total = a + b + carry_in
+        set carry_out = 0
+        if total >= 256:
+            carry_out = 1
+            total = total - 256
+        return vector([total, carry_out])
+
+    function mux2(sel: number, a: number, b: number) -> number:
+        return hdl.mux(sel, a, b)
+
+    function is_aligned(addr: number, alignment: number) -> boolean:
+        if alignment <= 0:
+            return true
+        return (addr % alignment) == 0
+
+    function sign_extend(value: number, bits: number) -> number:
+        if bits <= 0:
+            return value
+        set sign_bit = bits - 1
+        if sys.bit_set(value, sign_bit):
+            set modulus = 1
+            set i = 0
+            while i < bits:
+                modulus = modulus * 2
+                i = i + 1
+            return value - modulus
+        else:
+            return value
+
+    function branch_target(pc: number, offset: number) -> number:
+        return pc + offset
+
+    function overflow_flag(result: number, limit: number) -> number:
+        if result >= limit:
+            return 1
+        else:
+            return 0
+
+    function carry_flag(a: number, b: number) -> number:
+        if a + b >= 256:
+            return 1
+        else:
+            return 0
+
+    function borrow_flag(a: number, b: number) -> number:
+        if a < b:
+            return 1
+        else:
+            return 0
+
+    function rotate_left8(value: number, count: number) -> number:
+        set shift = count % 8
+        if shift == 0:
+            return value & 255
+        return ((value << shift) | (value >> (8 - shift))) & 255
+
+    function rotate_right8(value: number, count: number) -> number:
+        set shift = count % 8
+        if shift == 0:
+            return value & 255
+        return ((value >> shift) | (value << (8 - shift))) & 255
+
+    function reverse_bits8(value: number) -> number:
+        set result = 0
+        set i = 0
+        while i < 8:
+            result = (result << 1) | (value & 1)
+            value = value >> 1
+            i = i + 1
+        return result & 255
+
+    function popcount8(value: number) -> number:
+        set count = 0
+        set i = 0
+        while i < 8:
+            count = count + (value & 1)
+            value = value >> 1
+            i = i + 1
+        return count
+
+    function swap_nibbles8(value: number) -> number:
+        set v = value & 255
+        return ((v & 15) << 4) | ((v >> 4) & 15)
+
+    function parity8(value: number) -> number:
+        return processor.popcount8(value) & 1
+
+    function leading_zeros8(value: number) -> number:
+        set v = value & 255
+        if v == 0:
+            return 8
+        set count = 0
+        set bit = 7
+        while bit >= 0:
+            if ((v >> bit) & 1) == 1:
+                return count
+            count = count + 1
+            bit = bit - 1
+        return count
+
+    function trailing_zeros8(value: number) -> number:
+        set v = value & 255
+        if v == 0:
+            return 8
+        set count = 0
+        set bit = 0
+        while bit < 8:
+            if ((v >> bit) & 1) == 1:
+                return count
+            count = count + 1
+            bit = bit + 1
+        return count

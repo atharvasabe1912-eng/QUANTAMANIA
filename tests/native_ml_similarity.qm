@@ -1,0 +1,11 @@
+# v0.109 native regression: vector similarity and distance helpers.
+aim to main:
+    set a = vector([1.0, 0.0])
+    set b = vector([1.0, 0.0])
+    do print ml.cosine_similarity(a, b)
+    do print ml.euclidean_distance(a, b)
+    do print ml.manhattan_distance(a, vector([0.0, 0.0]))
+
+    set n = ml.normalize_vector(vector([3.0, 4.0]))
+    do print n[0]
+    do print n[1]

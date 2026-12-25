@@ -1,0 +1,56 @@
+# v0.36 semantic regression: safe buffer operations and iteration
+
+aim to main:
+    set valid_source = "aim to main:\n    set a = buffer([1, 2, 255])\n    set b = buffer_xor(a, a)\n    set c = buffer_append(a, 7)\n    set d = buffer_slice(c, 1, 3)\n    set same = buffer_equal(a, a)\n    set total = 0\n    for byte in a:\n        total = total + byte"
+    set valid_lexer = QuantamaniaLexer(valid_source)
+    set valid_parser = QuantamaniaParser(valid_lexer.scan())
+    set valid_tree = valid_parser.parse()
+    set valid_semantic = QuantamaniaSemantic(valid_tree)
+    if len(valid_parser.errors) == 0 and valid_semantic.verify():
+        do print "PASS buffer operations and iteration accepted"
+    else:
+        do print "FAIL buffer operations and iteration accepted"
+        for error in valid_parser.errors:
+            do print error
+        for error in valid_semantic.errors:
+            do print error
+
+    set arg_source = "aim to main:\n    set bad = buffer_append(1, 2)"
+    set arg_lexer = QuantamaniaLexer(arg_source)
+    set arg_parser = QuantamaniaParser(arg_lexer.scan())
+    set arg_tree = arg_parser.parse()
+    set arg_semantic = QuantamaniaSemantic(arg_tree)
+    if len(arg_parser.errors) == 0 and arg_semantic.verify() == false and len(arg_semantic.errors) > 0:
+        do print "PASS non-buffer operation argument rejected"
+    else:
+        do print "FAIL non-buffer operation argument rejected"
+
+    set byte_source = "aim to main:\n    set a = buffer([1])\n    set bad = buffer_append(a, 300)"
+    set byte_lexer = QuantamaniaLexer(byte_source)
+    set byte_parser = QuantamaniaParser(byte_lexer.scan())
+    set byte_tree = byte_parser.parse()
+    set byte_semantic = QuantamaniaSemantic(byte_tree)
+    if len(byte_parser.errors) == 0 and byte_semantic.verify() == false and len(byte_semantic.errors) > 0:
+        do print "PASS out-of-range append byte rejected"
+    else:
+        do print "FAIL out-of-range append byte rejected"
+
+    set slice_source = "aim to main:\n    set bad = buffer_slice(1, 0, 1)"
+    set slice_lexer = QuantamaniaLexer(slice_source)
+    set slice_parser = QuantamaniaParser(slice_lexer.scan())
+    set slice_tree = slice_parser.parse()
+    set slice_semantic = QuantamaniaSemantic(slice_tree)
+    if len(slice_parser.errors) == 0 and slice_semantic.verify() == false and len(slice_semantic.errors) > 0:
+        do print "PASS non-buffer slice argument rejected"
+    else:
+        do print "FAIL non-buffer slice argument rejected"
+
+    set xor_source = "aim to main:\n    set a = buffer([1])\n    set bad = buffer_xor(a, 2)"
+    set xor_lexer = QuantamaniaLexer(xor_source)
+    set xor_parser = QuantamaniaParser(xor_lexer.scan())
+    set xor_tree = xor_parser.parse()
+    set xor_semantic = QuantamaniaSemantic(xor_tree)
+    if len(xor_parser.errors) == 0 and xor_semantic.verify() == false and len(xor_semantic.errors) > 0:
+        do print "PASS non-buffer xor argument rejected"
+    else:
+        do print "FAIL non-buffer xor argument rejected"

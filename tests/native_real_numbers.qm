@@ -1,0 +1,12 @@
+# v0.24 regression: real scalars compile to C++ double without truncation
+function half(x: real) -> real:
+    return x / 2.0
+
+function area(radius: real) -> real:
+    return 3.0 * radius * radius
+
+aim to main:
+    set a = half(7.0)
+    do print a
+    set b = area(2.0)
+    do print b

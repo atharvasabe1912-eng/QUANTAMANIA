@@ -1,0 +1,6 @@
+# v0.106 smoke regression: quantum measurement probability helpers.
+aim to main:
+    do print quantum.prob_from_amplitudes(3.0, 4.0)
+    do print quantum.prob_from_amplitudes(0.0, 0.0)
+    do print quantum.measurement_probability(3, 4)
+    do print quantum.measurement_probability(1, 0)

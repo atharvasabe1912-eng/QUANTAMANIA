@@ -1,0 +1,118 @@
+# Control-flow graph construction, verification, reachability and dominators.
+aim to main:
+    set branch_code = [["LOAD_CONST", true], ["JUMP_IF_FALSE", 4], ["LOAD_CONST", 1], ["PRINT", 0], ["HALT", 0]]
+    set branch_cfg = QuantamaniaBytecodeCFG()
+    if branch_cfg.build(branch_code) and len(branch_cfg.blocks) == 3:
+        do print "PASS CFG splits conditional branches into basic blocks"
+    else:
+        do print "FAIL CFG conditional block construction"
+
+    if branch_cfg.blocks[0].successors == [2, 1] and branch_cfg.blocks[1].successors == [2]:
+        do print "PASS CFG records conditional and fall-through edges"
+    else:
+        do print "FAIL CFG conditional edge relationships"
+
+    set branch_dominators = branch_cfg.compute_dominators(0)
+    if branch_dominators[1][0] and branch_dominators[1][1] and branch_dominators[2][0] and branch_dominators[2][2] and branch_dominators[2][1] == false:
+        do print "PASS CFG computes branch dominators"
+    else:
+        do print "FAIL CFG branch dominator analysis"
+
+    set branch_idoms = branch_cfg.compute_immediate_dominators(0)
+    if branch_idoms == [-1, 0, 0]:
+        do print "PASS CFG computes immediate dominators"
+    else:
+        do print "FAIL CFG immediate dominators"
+
+    set branch_tree = branch_cfg.build_dominator_tree(0)
+    if branch_tree == [[1, 2], [], []]:
+        do print "PASS CFG builds dominator tree"
+    else:
+        do print "FAIL CFG dominator tree"
+
+    set diamond_code = [["LOAD_CONST", true], ["JUMP_IF_FALSE", 4], ["LOAD_CONST", 1], ["JUMP", 5], ["LOAD_CONST", 2], ["PRINT", 0], ["HALT", 0]]
+    set diamond_cfg = QuantamaniaBytecodeCFG()
+    if diamond_cfg.build(diamond_code):
+        set diamond_idoms = diamond_cfg.compute_immediate_dominators(0)
+        set diamond_frontiers = diamond_cfg.compute_dominance_frontiers(0)
+        if diamond_idoms == [-1, 0, 0, 0] and diamond_frontiers[1] == [3] and diamond_frontiers[2] == [3]:
+            do print "PASS CFG computes dominance frontiers for diamond joins"
+        else:
+            do print "FAIL CFG diamond dominance frontier"
+    else:
+        do print "FAIL CFG diamond fixture rejected"
+
+
+    set loop_code = [["LOAD_CONST", 0], ["STORE", "i"], ["LOAD_NAME", "i"], ["LOAD_CONST", 3], ["LT", 0], ["JUMP_IF_FALSE", 9], ["LOAD_NAME", "i"], ["PRINT", 0], ["JUMP", 2], ["HALT", 0]]
+    set loop_cfg = QuantamaniaBytecodeCFG()
+    if loop_cfg.build(loop_code) and len(loop_cfg.blocks) == 4:
+        do print "PASS CFG identifies loop header, body and exit"
+    else:
+        do print "FAIL CFG loop construction"
+
+    set loop_idoms = loop_cfg.compute_immediate_dominators(0)
+    set loop_frontiers = loop_cfg.compute_dominance_frontiers(0)
+    if loop_idoms == [-1, 0, 0, 0] and loop_frontiers[2] == [1]:
+        do print "PASS CFG computes loop dominators and backedge frontier"
+    else:
+        do print "FAIL CFG loop dominance frontier"
+
+    set loop_reached = loop_cfg.reachable_from(0)
+    if loop_reached == [true, true, true, true]:
+        do print "PASS CFG reachability traverses loop edges"
+    else:
+        do print "FAIL CFG loop reachability"
+
+    set unreachable_code = [["JUMP", 3], ["LOAD_CONST", 99], ["PRINT", 0], ["HALT", 0]]
+    set unreachable_cfg = QuantamaniaBytecodeCFG()
+    if unreachable_cfg.build(unreachable_code):
+        set unreachable_reached = unreachable_cfg.reachable_from(0)
+        if unreachable_reached == [true, false, true]:
+            do print "PASS CFG identifies unreachable basic blocks"
+        else:
+            do print "FAIL CFG unreachable block analysis"
+    else:
+        do print "FAIL CFG unreachable test graph rejected"
+
+    set function_code = [["CALL", [3, []]], ["POP", 0], ["HALT", 0], ["LOAD_CONST", 7], ["RETURN", 0]]
+    set function_cfg = QuantamaniaBytecodeCFG()
+    if function_cfg.build(function_code) and function_cfg.function_entries == [3]:
+        do print "PASS CFG records linked function entry points"
+    else:
+        do print "FAIL CFG function entry analysis"
+
+    set invalid_code = [["JUMP", 50], ["HALT", 0]]
+    set invalid_cfg = QuantamaniaBytecodeCFG()
+    if invalid_cfg.build(invalid_code) == false and len(invalid_cfg.errors) > 0:
+        do print "PASS CFG rejects invalid branch targets"
+    else:
+        do print "FAIL CFG accepted invalid branch target"
+
+    set malformed_cfg = QuantamaniaBytecodeCFG()
+    if malformed_cfg.build(branch_code):
+        set malformed_cfg.blocks[2].predecessors = []
+        if malformed_cfg.verify() == false:
+            do print "PASS CFG verifier rejects inconsistent edge metadata"
+        else:
+            do print "FAIL CFG verifier accepted inconsistent edge metadata"
+    else:
+        do print "FAIL CFG corruption fixture could not be built"
+
+    set pipeline_source = "aim to main:\n    set x = 1\n    if x < 2:\n        do print x"
+    set pipeline_lexer = QuantamaniaLexer(pipeline_source)
+    set pipeline_parser = QuantamaniaParser(pipeline_lexer.scan())
+    set pipeline_tree = pipeline_parser.parse()
+    set pipeline_semantic = QuantamaniaSemantic(pipeline_tree)
+    if pipeline_semantic.verify() and len(pipeline_parser.errors) == 0:
+        set pipeline_lowerer = QuantamaniaQIRLowerer()
+        set pipeline_qir = pipeline_lowerer.lower(pipeline_tree)
+        set pipeline_optimizer = QuantamaniaQIROptimizer()
+        set pipeline_qir = pipeline_optimizer.optimize(pipeline_qir)
+        set pipeline_generator = QuantamaniaQIRBytecodeGenerator()
+        set pipeline_code = pipeline_generator.generate(pipeline_qir)
+        if len(pipeline_code) > 0 and len(pipeline_generator.cfg.blocks) > 0:
+            do print "PASS production QIR bytecode pipeline retains verified CFG"
+        else:
+            do print "FAIL production QIR bytecode pipeline CFG integration"
+    else:
+        do print "FAIL production CFG pipeline fixture did not parse"

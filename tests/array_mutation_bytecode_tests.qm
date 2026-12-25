@@ -1,0 +1,116 @@
+# Regression tests for indexed array assignment and mutation
+
+aim to main:
+    set mutation_source = "aim to main:\n    set values = [10, 20, 30]\n    set alias = values\n    set position = 1\n    alias[position] = 99\n    alias[-1] = 77\n    set matrix = [[1, 2], [3, 4]]\n    matrix[1][0] = 88\n    do print values[1]\n    do print values[2]\n    do print matrix[1][0]"
+    set mutation_lexer = QuantamaniaLexer(mutation_source)
+    set mutation_parser = QuantamaniaParser(mutation_lexer.scan())
+    set mutation_ast = mutation_parser.parse()
+    set mutation_semantic = QuantamaniaSemantic(mutation_ast)
+    set mutation_valid = mutation_semantic.verify()
+    set mutation_generator = QuantamaniaCodeGenerator()
+    set mutation_code = mutation_generator.generate(mutation_ast)
+    set mutation_machine = QuantamaniaVM(mutation_code)
+    set mutation_result = mutation_machine.execute()
+    if mutation_valid and len(mutation_parser.errors) == 0 and len(mutation_semantic.errors) == 0 and len(mutation_generator.errors) == 0 and mutation_result == 0 and mutation_machine.memory["values"][1] == 99 and mutation_machine.memory["values"][2] == 77 and mutation_machine.memory["matrix"][1][0] == 88 and mutation_machine.memory["values"] == mutation_machine.memory["alias"] and len(mutation_machine.stack) == 0:
+        do print "PASS indexed array assignment, alias mutation, nested arrays and negative indexes"
+    else:
+        do print "FAIL indexed array assignment and mutation"
+        for error in mutation_parser.errors:
+            do print error
+        for error in mutation_semantic.errors:
+            do print error
+        for error in mutation_generator.errors:
+            do print error
+        for error in mutation_machine.errors:
+            do print error
+
+    set function_source = "function replace_first(items, value):\n    items[0] = value\n    return len(items)\naim to main:\n    set values = [1, 2]\n    set count = replace_first(values, 42)\n    do print values[0]"
+    set function_lexer = QuantamaniaLexer(function_source)
+    set function_parser = QuantamaniaParser(function_lexer.scan())
+    set function_ast = function_parser.parse()
+    set function_semantic = QuantamaniaSemantic(function_ast)
+    set function_valid = function_semantic.verify()
+    set function_generator = QuantamaniaCodeGenerator()
+    set function_code = function_generator.generate(function_ast)
+    set function_machine = QuantamaniaVM(function_code)
+    if function_valid and len(function_parser.errors) == 0 and len(function_semantic.errors) == 0 and len(function_generator.errors) == 0 and function_machine.execute() == 0 and function_machine.memory["values"][0] == 42 and function_machine.memory["count"] == 2:
+        do print "PASS array mutation through function parameters"
+    else:
+        do print "FAIL array mutation through function parameters"
+        for error in function_parser.errors:
+            do print error
+        for error in function_semantic.errors:
+            do print error
+        for error in function_generator.errors:
+            do print error
+        for error in function_machine.errors:
+            do print error
+
+    set text_source = "aim to main:\n    set word = \"cat\"\n    word[0] = \"b\""
+    set text_lexer = QuantamaniaLexer(text_source)
+    set text_parser = QuantamaniaParser(text_lexer.scan())
+    set text_ast = text_parser.parse()
+    set text_semantic = QuantamaniaSemantic(text_ast)
+    if len(text_parser.errors) == 0 and text_semantic.verify() == false and len(text_semantic.errors) > 0:
+        do print "PASS semantic rejection of string index assignment"
+    else:
+        do print "FAIL semantic rejection of text index assignment"
+        for error in text_semantic.errors:
+            do print error
+
+    set non_array_source = "aim to main:\n    set amount = 3\n    amount[0] = 9"
+    set non_array_lexer = QuantamaniaLexer(non_array_source)
+    set non_array_parser = QuantamaniaParser(non_array_lexer.scan())
+    set non_array_ast = non_array_parser.parse()
+    set non_array_semantic = QuantamaniaSemantic(non_array_ast)
+    if len(non_array_parser.errors) == 0 and non_array_semantic.verify() == false and len(non_array_semantic.errors) > 0:
+        do print "PASS semantic rejection of non-array index assignment"
+    else:
+        do print "FAIL semantic rejection of non-array index assignment"
+        for error in non_array_semantic.errors:
+            do print error
+
+    set bounds_source = "aim to main:\n    set values = [5]\n    values[1] = 8"
+    set bounds_lexer = QuantamaniaLexer(bounds_source)
+    set bounds_parser = QuantamaniaParser(bounds_lexer.scan())
+    set bounds_ast = bounds_parser.parse()
+    set bounds_semantic = QuantamaniaSemantic(bounds_ast)
+    set bounds_valid = bounds_semantic.verify()
+    set bounds_generator = QuantamaniaCodeGenerator()
+    set bounds_code = bounds_generator.generate(bounds_ast)
+    set bounds_machine = QuantamaniaVM(bounds_code)
+    if bounds_valid and len(bounds_parser.errors) == 0 and len(bounds_generator.errors) == 0 and bounds_machine.execute() == 1 and len(bounds_machine.errors) > 0:
+        do print "PASS runtime bounds diagnostic for array assignment"
+    else:
+        do print "FAIL runtime bounds diagnostic for array assignment"
+        for error in bounds_machine.errors:
+            do print error
+
+    set fractional_source = "aim to main:\n    set values = [5]\n    values[0.5] = 8"
+    set fractional_lexer = QuantamaniaLexer(fractional_source)
+    set fractional_parser = QuantamaniaParser(fractional_lexer.scan())
+    set fractional_ast = fractional_parser.parse()
+    set fractional_semantic = QuantamaniaSemantic(fractional_ast)
+    set fractional_valid = fractional_semantic.verify()
+    set fractional_generator = QuantamaniaCodeGenerator()
+    set fractional_code = fractional_generator.generate(fractional_ast)
+    set fractional_machine = QuantamaniaVM(fractional_code)
+    if fractional_valid and len(fractional_parser.errors) == 0 and len(fractional_generator.errors) == 0 and fractional_machine.execute() == 1 and len(fractional_machine.errors) > 0:
+        do print "PASS runtime integer-index diagnostic for array assignment"
+    else:
+        do print "FAIL runtime integer-index diagnostic for array assignment"
+        for error in fractional_machine.errors:
+            do print error
+
+
+    set boolean_source = "aim to main:\n    set values = [5]\n    values[true] = 8"
+    set boolean_lexer = QuantamaniaLexer(boolean_source)
+    set boolean_parser = QuantamaniaParser(boolean_lexer.scan())
+    set boolean_ast = boolean_parser.parse()
+    set boolean_semantic = QuantamaniaSemantic(boolean_ast)
+    if len(boolean_parser.errors) == 0 and boolean_semantic.verify() == false and len(boolean_semantic.errors) > 0:
+        do print "PASS semantic rejection of boolean array assignment index"
+    else:
+        do print "FAIL semantic rejection of boolean array assignment index"
+        for error in boolean_semantic.errors:
+            do print error

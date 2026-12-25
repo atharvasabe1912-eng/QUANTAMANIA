@@ -1,0 +1,14 @@
+# v0.85 user-language regression: logical and / or.
+aim to main:
+    set yes = true
+    set no = false
+    if yes and no:
+        do print "bad-and"
+    else:
+        do print "and-ok"
+    if yes or no:
+        do print "or-ok"
+    if not no and yes:
+        do print "precedence-ok"
+    if (1 < 2) and (3 > 2) or (4 == 5):
+        do print "compare-ok"

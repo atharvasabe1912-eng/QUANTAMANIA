@@ -1,0 +1,10 @@
+# v0.89 user-language regression: membership operator.
+aim to main:
+    if 2 in [1, 2, 3]:
+        do print "array-ok"
+    if 9 in [1, 2, 3]:
+        do print "bad-array"
+    else:
+        do print "array-negative-ok"
+    if "man" in "quantummania":
+        do print "text-ok"

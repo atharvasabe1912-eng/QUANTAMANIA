@@ -1,0 +1,8 @@
+# Negative test: 'object' has no native representation and must be diagnosed
+# by the C++ generator. There is deliberately no `return`, so semantic analysis
+# accepts the declared type and the generator is the component that rejects it.
+function unsupported() -> object:
+    do print "placeholder"
+
+aim to main:
+    do print 1

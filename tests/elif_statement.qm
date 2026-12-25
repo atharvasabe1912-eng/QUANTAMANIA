@@ -1,0 +1,29 @@
+# v0.79 smoke regression: elif chains
+aim to main:
+    set score = 85
+    if score >= 90:
+        do print "A"
+    elif score >= 80:
+        do print "B"
+    elif score >= 70:
+        do print "C"
+    else:
+        do print "F"
+
+    set score = 72
+    if score >= 90:
+        do print "A"
+    elif score >= 80:
+        do print "B"
+    elif score >= 70:
+        do print "C"
+    else:
+        do print "F"
+
+    set score = 10
+    if score >= 90:
+        do print "A"
+    elif score >= 80:
+        do print "B"
+    else:
+        do print "F"

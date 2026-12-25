@@ -1,0 +1,35 @@
+# v0.43 semantic regression: native exception handling
+set valid_source = "function risky(value: number) -> number:\n    if value < 0:\n        throw \"negative value\"\n    return value * 2\n\naim to main:\n    try:\n        do print risky(4)\n        do print risky(-1)\n    catch failure:\n        do print failure"
+
+aim to main:
+    set valid_lexer = QuantamaniaLexer(valid_source)
+    set valid_parser = QuantamaniaParser(valid_lexer.scan())
+    set valid_tree = valid_parser.parse()
+    set valid_semantic = QuantamaniaSemantic(valid_tree)
+    if len(valid_parser.errors) == 0 and valid_semantic.verify():
+        do print "PASS exception syntax accepted"
+    else:
+        do print "FAIL exception syntax accepted"
+        for error in valid_parser.errors:
+            do print error
+        for error in valid_semantic.errors:
+            do print error
+
+    set bad_source = "aim to main:\n    throw 7"
+    set bad_lexer = QuantamaniaLexer(bad_source)
+    set bad_parser = QuantamaniaParser(bad_lexer.scan())
+    set bad_tree = bad_parser.parse()
+    set bad_semantic = QuantamaniaSemantic(bad_tree)
+    if len(bad_parser.errors) == 0 and bad_semantic.verify() == false and len(bad_semantic.errors) > 0:
+        do print "PASS non-text throw rejected"
+    else:
+        do print "FAIL non-text throw rejected"
+
+    set missing_source = "aim to main:\n    try:\n        do print 1"
+    set missing_lexer = QuantamaniaLexer(missing_source)
+    set missing_parser = QuantamaniaParser(missing_lexer.scan())
+    set ignored_tree = missing_parser.parse()
+    if len(missing_parser.errors) > 0:
+        do print "PASS try without catch rejected"
+    else:
+        do print "FAIL try without catch rejected"

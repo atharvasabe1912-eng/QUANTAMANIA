@@ -1,0 +1,30 @@
+# v0.111 native regression: elif and loop break/continue forms.
+aim to main:
+    set x = 3
+    if x == 1:
+        do print "one"
+    elif x == 2:
+        do print "two"
+    elif x == 3:
+        do print "three"
+    else:
+        do print "other"
+
+    set xs = [10, 20, 30, 40, 50]
+    set total = 0
+    for v in xs:
+        if v == 20:
+            continue
+        if v == 40:
+            break
+        total = total + v
+    do print total
+
+    set n = 0
+    repeat 10:
+        n = n + 1
+        if n == 2:
+            continue
+        if n == 5:
+            break
+        do print n

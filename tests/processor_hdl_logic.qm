@@ -1,0 +1,18 @@
+# v0.108 smoke/native regression: processor flags and HDL logic helpers.
+aim to main:
+    do print hdl.nand_bit(1, 1)
+    do print hdl.nand_bit(1, 0)
+    do print hdl.nor_bit(0, 0)
+    do print hdl.nor_bit(1, 0)
+    do print hdl.xnor_bit(1, 1)
+    do print hdl.xnor_bit(1, 0)
+    do print hdl.majority3(1, 1, 0)
+    do print hdl.majority3(1, 0, 0)
+    do print hdl.half_adder_sum(1, 1)
+    do print hdl.half_adder_carry(1, 1)
+    do print hdl.bus_mask(4)
+    do print hdl.bus_mask(0)
+    do print processor.carry_flag(200, 100)
+    do print processor.carry_flag(100, 100)
+    do print processor.borrow_flag(3, 9)
+    do print processor.borrow_flag(9, 3)

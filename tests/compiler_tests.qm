@@ -1,0 +1,68 @@
+# Executable Quantamania module tests (run with bootstrap)
+aim to main:
+    set lexer = QuantamaniaLexer("set total = 42\ndo print total")
+    set tokens = lexer.scan()
+    if len(tokens) >= 7:
+        do print "PASS lexer emits a token stream and EOF"
+    else:
+        do print "FAIL lexer token stream is incomplete"
+
+    set location_lexer = QuantamaniaLexer("# a comment\nset x = 9")
+    set location_tokens = location_lexer.scan()
+    if location_tokens[1].line == 2 and location_tokens[1].column == 1:
+        do print "PASS comments and source locations"
+    else:
+        do print "FAIL comments and source locations"
+
+    set expression_lexer = QuantamaniaLexer("1 + 2 * 3")
+    set expression_tokens = expression_lexer.scan()
+    set expression_parser = QuantamaniaParser(expression_tokens)
+    set expression_tree = expression_parser.parse_expression(1)
+    if expression_tree.kind == "BINARY" and expression_tree.value == "+":
+        do print "PASS precedence parser builds addition root"
+    else:
+        do print "FAIL expression parser"
+
+    set generator = QuantamaniaCodeGenerator()
+    set bytecode = generator.generate(expression_tree)
+    set machine = QuantamaniaVM(bytecode)
+    machine.execute()
+
+    set precedence_lexer = QuantamaniaLexer("1 + 2 * 3")
+    set precedence_parser = QuantamaniaParser(precedence_lexer.scan())
+    set precedence_tree = precedence_parser.parse_expression(1)
+    if precedence_tree.children[1].kind == "BINARY" and precedence_tree.children[1].value == "*":
+        do print "PASS multiplication precedence"
+    else:
+        do print "FAIL multiplication precedence"
+
+    set broken_lexer = QuantamaniaLexer("\"unterminated")
+    set broken_tokens = broken_lexer.scan()
+    if broken_tokens[0].kind == "ERROR":
+        do print "PASS unterminated string diagnostic token"
+    else:
+        do print "FAIL unterminated string diagnostic token"
+
+    set types = TypeSystem()
+    if types.infer(42) == "number" and types.infer("hello") == "text":
+        do print "PASS primitive type inference"
+    else:
+        do print "FAIL primitive type inference"
+
+    set symbols = SymbolTable()
+    symbols.push_scope()
+    symbols.define("score", "number")
+    if symbols.lookup("score") == "number":
+        do print "PASS nested symbol lookup"
+    else:
+        do print "FAIL symbol lookup"
+
+    set ir = IRProgram()
+    ir.emit("LOAD_CONST", 42)
+    ir.emit("HALT", 0)
+    set optimized = QuantamaniaOptimizer(ir.instructions)
+    set final_code = optimized.optimize()
+    if len(final_code) == 2:
+        do print "PASS conservative optimizer preserves valid stream"
+    else:
+        do print "FAIL optimizer"

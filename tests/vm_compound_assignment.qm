@@ -1,0 +1,32 @@
+# VM regression test for compound assignment lowering (v0.101)
+aim to main:
+    set source = "aim to main:\n    set x = 10\n    x += 5\n    x -= 3\n    x *= 2\n    x %= 7\n    assert x == 3\n    set r: real = 10.0\n    r /= 4.0\n    assert r == 2.5\n    set a = [1, 2, 3]\n    a[1] += 10\n    assert a[1] == 12"
+    set lexer = QuantamaniaLexer(source)
+    set parser = QuantamaniaParser(lexer.scan())
+    set ast = parser.parse()
+    set semantic = QuantamaniaSemantic(ast)
+    set valid = semantic.verify()
+    set lowerer = QuantamaniaQIRLowerer()
+    set ir = lowerer.lower(ast)
+    set optimizer = QuantamaniaQIROptimizer()
+    set optimized = optimizer.optimize(ir)
+    set generator = QuantamaniaQIRBytecodeGenerator()
+    set tree_code = generator.generate(optimized)
+    set flat_selector = QuantamaniaQIRFlatInstructionSelector()
+    set flat_code = flat_selector.generate(optimized)
+    set parity = len(generator.errors) == 0 and len(flat_selector.errors) == 0 and str(tree_code) == str(flat_code)
+    set machine = QuantamaniaVM(flat_code)
+    if valid and len(parser.errors) == 0 and parity and machine.execute() == 0:
+        do print "PASS VM compound assignment parity"
+    else:
+        do print "FAIL VM compound assignment parity"
+        for error in parser.errors:
+            do print error
+        for error in semantic.errors:
+            do print error
+        for error in generator.errors:
+            do print error
+        for error in flat_selector.errors:
+            do print error
+        for error in machine.errors:
+            do print error

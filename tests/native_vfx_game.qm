@@ -1,0 +1,15 @@
+# v0.33 regression: native VFX and game helper libraries
+aim to main:
+    set a = vfx.color(0.0, 0.5, 1.0)
+    set b = vfx.color(1.0, 0.0, 0.0)
+    do print vfx.mix(a, b, 0.5)
+    do print vfx.add_color(a, b)
+    do print vfx.fade(0.5)
+    do print vfx.floor_value(vfx.value_noise(1.0))
+
+    set p = vector([0.0, 0.0])
+    set target = vector([3.0, 4.0])
+    do print game.distance(p, target)
+    do print game.move_toward(p, target, 0.5)
+    do print game.health_after(100.0, 30.0)
+    do print game.clamp01(1.5)

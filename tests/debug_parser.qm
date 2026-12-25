@@ -1,0 +1,11 @@
+aim to main:
+    set src = "function add(a, b):\n    return a + b\nclass Player:\n    init(name):\n        set this.name = name\n    method show():\n        do print this.name"
+    set lex = QuantamaniaLexer(src)
+    set par = QuantamaniaParser(lex.scan())
+    set tree = par.parse()
+    do print len(tree.children)
+    for error in par.errors:
+        do print error
+    for child in tree.children:
+        do print child.kind
+        do print child.value

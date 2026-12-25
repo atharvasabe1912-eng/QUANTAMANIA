@@ -1,0 +1,117 @@
+# VM parity regression tests for dense numerics (vector/matrix first slice)
+aim to main:
+    set literal_source = "aim to main:\n    set v = vector([1.0, 2.0, 3.0])\n    set m = matrix([[1.0, 2.0], [3.0, 4.0]])\n    do print len(v)\n    do print len(m)\n    do print v[1]\n    do print m[1][0]"
+    set literal_lexer = QuantamaniaLexer(literal_source)
+    set literal_parser = QuantamaniaParser(literal_lexer.scan())
+    set literal_ast = literal_parser.parse()
+    set literal_semantic = QuantamaniaSemantic(literal_ast)
+    set literal_valid = literal_semantic.verify()
+    set literal_gen = QuantamaniaCodeGenerator()
+    set literal_code = literal_gen.generate(literal_ast)
+    set literal_vm = QuantamaniaVM(literal_code)
+    set literal_rc = literal_vm.execute()
+    if literal_valid and len(literal_parser.errors) == 0 and len(literal_semantic.errors) == 0 and len(literal_gen.errors) == 0 and literal_rc == 0:
+        do print "PASS vm vector/matrix literals and len/index"
+    else:
+        do print "FAIL vm vector/matrix literals and len/index"
+        for error in literal_parser.errors:
+            do print error
+        for error in literal_semantic.errors:
+            do print error
+        for error in literal_gen.errors:
+            do print error
+        for error in literal_vm.errors:
+            do print error
+
+    set index_source = "aim to main:\n    set values = vector([1.0, 2.0, 3.0])\n    do print values[0]\n    values[1] = 9.0\n    do print values\n    set grid = matrix([[1.0, 2.0], [3.0, 4.0]])\n    do print grid[1][0]\n    grid[0][1] = 8.0\n    for row in grid:\n        do print row"
+    set index_lexer = QuantamaniaLexer(index_source)
+    set index_parser = QuantamaniaParser(index_lexer.scan())
+    set index_ast = index_parser.parse()
+    set index_semantic = QuantamaniaSemantic(index_ast)
+    set index_valid = index_semantic.verify()
+    set index_gen = QuantamaniaCodeGenerator()
+    set index_code = index_gen.generate(index_ast)
+    set index_vm = QuantamaniaVM(index_code)
+    set index_rc = index_vm.execute()
+    if index_valid and len(index_gen.errors) == 0 and index_rc == 0:
+        do print "PASS vm vector/matrix indexing and nested assignment"
+    else:
+        do print "FAIL vm vector/matrix indexing and nested assignment"
+        for error in index_gen.errors:
+            do print error
+        for error in index_vm.errors:
+            do print error
+
+    set iter_source = "aim to main:\n    set values = vector([1.0, 2.0, 3.0])\n    set total = 0.0\n    for value in values:\n        set total = total + value\n    do print total\n    set grid = matrix([[1.0, 2.0], [3.0, 4.0]])\n    set sum = 0.0\n    for row in grid:\n        for cell in row:\n            set sum = sum + cell\n    do print sum"
+    set iter_lexer = QuantamaniaLexer(iter_source)
+    set iter_parser = QuantamaniaParser(iter_lexer.scan())
+    set iter_ast = iter_parser.parse()
+    set iter_semantic = QuantamaniaSemantic(iter_ast)
+    set iter_valid = iter_semantic.verify()
+    set iter_gen = QuantamaniaCodeGenerator()
+    set iter_code = iter_gen.generate(iter_ast)
+    set iter_vm = QuantamaniaVM(iter_code)
+    set iter_rc = iter_vm.execute()
+    if iter_valid and len(iter_gen.errors) == 0 and iter_rc == 0 and iter_vm.memory["total"] == 6.0 and iter_vm.memory["sum"] == 10.0:
+        do print "PASS vm vector/matrix iteration"
+    else:
+        do print "FAIL vm vector/matrix iteration"
+        for error in iter_gen.errors:
+            do print error
+        for error in iter_vm.errors:
+            do print error
+
+    set arith_source = "aim to main:\n    set a = vector([1.0, 2.0])\n    set b = vector([3.0, 4.0])\n    set c = a + b\n    set d = b - a\n    set dot = a * b\n    set scaled = a * 2.0\n    set scaled2 = 2.0 * a\n    set divv = b / 2.0\n    set m1 = matrix([[1.0, 2.0], [3.0, 4.0]])\n    set m2 = matrix([[5.0, 6.0], [7.0, 8.0]])\n    set mm = m1 + m2\n    set ms = m1 - m2\n    set mp = m1 * m2\n    set mv = m1 * a\n    do print c\n    do print d\n    do print dot\n    do print scaled\n    do print scaled2\n    do print divv\n    do print mm\n    do print ms\n    do print mp\n    do print mv\n    do print a == b\n    do print a != b"
+    set arith_lexer = QuantamaniaLexer(arith_source)
+    set arith_parser = QuantamaniaParser(arith_lexer.scan())
+    set arith_ast = arith_parser.parse()
+    set arith_semantic = QuantamaniaSemantic(arith_ast)
+    set arith_valid = arith_semantic.verify()
+    set arith_gen = QuantamaniaCodeGenerator()
+    set arith_code = arith_gen.generate(arith_ast)
+    set arith_vm = QuantamaniaVM(arith_code)
+    set arith_rc = arith_vm.execute()
+    if arith_valid and len(arith_gen.errors) == 0 and arith_rc == 0:
+        do print "PASS vm vector/matrix arithmetic"
+    else:
+        do print "FAIL vm vector/matrix arithmetic"
+        for error in arith_gen.errors:
+            do print error
+        for error in arith_vm.errors:
+            do print error
+
+    set mismatch_source = "aim to main:\n    set a = vector([1.0, 2.0])\n    set b = vector([3.0, 4.0, 5.0])\n    set c = a + b"
+    set mismatch_lexer = QuantamaniaLexer(mismatch_source)
+    set mismatch_parser = QuantamaniaParser(mismatch_lexer.scan())
+    set mismatch_ast = mismatch_parser.parse()
+    set mismatch_semantic = QuantamaniaSemantic(mismatch_ast)
+    set mismatch_valid = mismatch_semantic.verify()
+    set mismatch_gen = QuantamaniaCodeGenerator()
+    set mismatch_code = mismatch_gen.generate(mismatch_ast)
+    set mismatch_vm = QuantamaniaVM(mismatch_code)
+    set mismatch_rc = mismatch_vm.execute()
+    if mismatch_valid and len(mismatch_gen.errors) == 0 and mismatch_rc == 1 and len(mismatch_vm.errors) > 0:
+        do print "PASS vm vector size mismatch diagnostic"
+    else:
+        do print "FAIL vm vector size mismatch diagnostic"
+        for error in mismatch_vm.errors:
+            do print error
+
+    set from_array_source = "aim to main:\n    set arr = [1.0, 2.0, 3.0]\n    set v = vector(arr)\n    do print len(v)\n    do print v[2]\n    set rows = [[1.0, 2.0], [3.0, 4.0]]\n    set m = matrix(rows)\n    do print len(m)\n    do print m[1][1]"
+    set from_array_lexer = QuantamaniaLexer(from_array_source)
+    set from_array_parser = QuantamaniaParser(from_array_lexer.scan())
+    set from_array_ast = from_array_parser.parse()
+    set from_array_semantic = QuantamaniaSemantic(from_array_ast)
+    set from_array_valid = from_array_semantic.verify()
+    set from_array_gen = QuantamaniaCodeGenerator()
+    set from_array_code = from_array_gen.generate(from_array_ast)
+    set from_array_vm = QuantamaniaVM(from_array_code)
+    set from_array_rc = from_array_vm.execute()
+    if from_array_valid and len(from_array_gen.errors) == 0 and from_array_rc == 0:
+        do print "PASS vm vector/matrix from array variable"
+    else:
+        do print "FAIL vm vector/matrix from array variable"
+        for error in from_array_gen.errors:
+            do print error
+        for error in from_array_vm.errors:
+            do print error

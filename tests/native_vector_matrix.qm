@@ -1,0 +1,13 @@
+# v0.28 regression: native vector/matrix construction and arithmetic
+aim to main:
+    set a = vector([1.0, 2.0, 3.0])
+    set b = vector([4.0, 5.0, 6.0])
+    do print a
+    do print a + b
+    do print a * b
+    set m = matrix([[1.0, 2.0], [3.0, 4.0]])
+    set n = matrix([[5.0, 6.0], [7.0, 8.0]])
+    do print m
+    do print m * n
+    set c = vector([10.0, 20.0])
+    do print m * c

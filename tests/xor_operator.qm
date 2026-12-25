@@ -1,0 +1,32 @@
+# v0.92 regression: boolean xor word operator.
+aim to main:
+    set source = "aim to main:\n    assert true xor false\n    assert (true xor true) == false"
+    set lexer = QuantamaniaLexer(source)
+    set parser = QuantamaniaParser(lexer.scan())
+    set ast = parser.parse()
+    set semantic = QuantamaniaSemantic(ast)
+    set valid = semantic.verify()
+    set lowerer = QuantamaniaQIRLowerer()
+    set ir = lowerer.lower(ast)
+    set optimizer = QuantamaniaQIROptimizer()
+    set optimized = optimizer.optimize(ir)
+    set generator = QuantamaniaQIRBytecodeGenerator()
+    set tree_code = generator.generate(optimized)
+    set flat_selector = QuantamaniaQIRFlatInstructionSelector()
+    set flat_code = flat_selector.generate(optimized)
+    set parity = len(generator.errors) == 0 and len(flat_selector.errors) == 0 and str(tree_code) == str(flat_code)
+    set machine = QuantamaniaVM(flat_code)
+    if valid and len(parser.errors) == 0 and parity and machine.execute() == 0:
+        do print "PASS VM xor parity"
+    else:
+        do print "FAIL VM xor parity"
+        for error in parser.errors:
+            do print error
+        for error in semantic.errors:
+            do print error
+        for error in generator.errors:
+            do print error
+        for error in flat_selector.errors:
+            do print error
+        for error in machine.errors:
+            do print error

@@ -1,0 +1,13 @@
+# v0.117 native regression: quantum measurement statistics helpers.
+aim to main:
+    do print quantum.expectation_z(0.75, 0.25)
+    do print quantum.expectation_z(0.25, 0.75)
+    do print quantum.expectation_z(0.5, 0.5)
+    do print quantum.purity2(1.0)
+    do print quantum.purity2(0.5)
+    do print quantum.purity2(0.0)
+    do print quantum.visibility(8, 2)
+    do print quantum.visibility(5, 5)
+    do print quantum.visibility(3, 1)
+    do print quantum.estimated_counts(100, 0.25)
+    do print quantum.estimated_counts(100, 0.0)

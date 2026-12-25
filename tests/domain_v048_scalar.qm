@@ -1,0 +1,37 @@
+# v0.48 smoke regression: additional domain helper primitives
+aim to main:
+    # gpu
+    do print gpu.group_count(1000, 256)
+    do print gpu.work_items(4, 256)
+    do print gpu.strided_index(100, 3, 8)
+    if gpu.is_first_in_group(0):
+        do print "first"
+    if gpu.is_first_in_group(1):
+        do print "not first"
+    else:
+        do print "later"
+
+    # processor
+    if processor.is_aligned(1024, 4):
+        do print "aligned"
+    if processor.is_aligned(1025, 4):
+        do print "bad align"
+    else:
+        do print "unaligned"
+    do print processor.sign_extend(13, 4)
+    do print processor.sign_extend(5, 4)
+    do print processor.branch_target(100, -4)
+    do print processor.overflow_flag(260, 256)
+    do print processor.overflow_flag(100, 256)
+
+    # embedded
+    do print embedded.ring_advance(7, 8)
+    do print embedded.reg_read_field(53, 2, 3)
+    do print embedded.timer_ticks_ms(1000, 50)
+    do print embedded.clamp_duty_percent(150.0)
+
+    # nano/ic
+    do print nano.series_resistance(3.0, 7.0)
+    do print nano.parallel_resistance(6.0, 3.0)
+    do print nano.rc_time_constant(1000.0, 0.001)
+    do print nano.feature_density(100.0, 20.0)

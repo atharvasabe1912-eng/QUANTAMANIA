@@ -1,0 +1,19 @@
+# v0.80 smoke regression: numeric range loops
+aim to main:
+    set total = 0
+    for i in 1 to 5:
+        if i == 2:
+            continue
+        if i == 5:
+            break
+        set total = total + i
+    do print total
+
+    for unused in 3 to 1:
+        set total = total + 100
+    do print total
+
+    set start = 2
+    set finish = 4
+    for j in start to finish:
+        do print j

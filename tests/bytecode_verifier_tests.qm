@@ -1,0 +1,50 @@
+# Bytecode structural verifier regression tests.
+aim to main:
+    set verifier = QuantamaniaBytecodeVerifier()
+    set valid_code = [["LOAD_CONST", 42], ["PRINT", 0], ["HALT", 0]]
+    if verifier.verify(valid_code):
+        do print "PASS bytecode verifier accepts valid program"
+    else:
+        do print "FAIL bytecode verifier rejected valid program"
+
+    set bad_opcode = [["NOT_AN_OPCODE", 0], ["HALT", 0]]
+    if verifier.verify(bad_opcode) == false:
+        do print "PASS bytecode verifier rejects unknown opcode"
+    else:
+        do print "FAIL bytecode verifier accepted unknown opcode"
+
+    set bad_jump = [["JUMP", 99], ["HALT", 0]]
+    if verifier.verify(bad_jump) == false:
+        do print "PASS bytecode verifier rejects out-of-range jump"
+    else:
+        do print "FAIL bytecode verifier accepted out-of-range jump"
+
+    set bad_array = [["BUILD_ARRAY", -1], ["HALT", 0]]
+    if verifier.verify(bad_array) == false:
+        do print "PASS bytecode verifier rejects negative array count"
+    else:
+        do print "FAIL bytecode verifier accepted negative array count"
+
+    set bad_call = [["CALL", [99, ["value"]]], ["HALT", 0]]
+    if verifier.verify(bad_call) == false:
+        do print "PASS bytecode verifier rejects invalid function target"
+    else:
+        do print "FAIL bytecode verifier accepted invalid function target"
+
+    set malformed_machine = QuantamaniaVM([["JUMP", 500], ["HALT", 0]])
+    if malformed_machine.execute() == 1 and len(malformed_machine.errors) > 0:
+        do print "PASS VM blocks malformed bytecode before execution"
+    else:
+        do print "FAIL VM executed malformed bytecode"
+
+    set stack_underflow = [["ADD", 0], ["HALT", 0]]
+    if verifier.verify(stack_underflow) == false:
+        do print "PASS bytecode verifier detects stack underflow"
+    else:
+        do print "FAIL bytecode verifier missed stack underflow"
+
+    set stack_merge = [["LOAD_CONST", true], ["JUMP_IF_FALSE", 4], ["LOAD_CONST", 1], ["JUMP", 5], ["JUMP", 5], ["HALT", 0]]
+    if verifier.verify(stack_merge) == false:
+        do print "PASS bytecode verifier detects inconsistent control-flow stack height"
+    else:
+        do print "FAIL bytecode verifier accepted inconsistent stack merge"

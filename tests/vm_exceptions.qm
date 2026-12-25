@@ -1,0 +1,91 @@
+# VM regression tests for try/catch/throw parity (v0.45)
+aim to main:
+    # Basic throw/catch with binding
+    set source = "aim to main:\n    try:\n        throw \"boom\"\n        do print \"unreached\"\n    catch e:\n        do print e\n    do print \"after\""
+    set source_lexer = QuantamaniaLexer(source)
+    set source_parser = QuantamaniaParser(source_lexer.scan())
+    set source_ast = source_parser.parse()
+    set source_semantic = QuantamaniaSemantic(source_ast)
+    set source_valid = source_semantic.verify()
+    set qir = QuantamaniaQIRLowerer()
+    set ir = qir.lower(source_ast)
+    set optimizer = QuantamaniaQIROptimizer()
+    set optimized = optimizer.optimize(ir)
+    set generator = QuantamaniaQIRBytecodeGenerator()
+    set code = generator.generate(optimized)
+    set machine = QuantamaniaVM(code)
+    if source_valid and len(source_parser.errors) == 0 and len(generator.errors) == 0 and machine.execute() == 0:
+        do print "PASS VM basic try/catch/throw"
+    else:
+        do print "FAIL VM basic try/catch/throw"
+        for error in generator.errors:
+            do print error
+        for error in machine.errors:
+            do print error
+
+    # Exception propagation across function calls and catch without binding
+    set fn_source = "function risky(value: number) -> number:\n    if value < 0:\n        throw \"negative value\"\n    return value * 2\n\naim to main:\n    try:\n        do print risky(4)\n        do print risky(-1)\n        do print \"unreached\"\n    catch failure:\n        do print failure\n    try:\n        throw \"second failure\"\n    catch:\n        do print \"generic catch\""
+    set fn_lexer = QuantamaniaLexer(fn_source)
+    set fn_parser = QuantamaniaParser(fn_lexer.scan())
+    set fn_ast = fn_parser.parse()
+    set fn_semantic = QuantamaniaSemantic(fn_ast)
+    set fn_valid = fn_semantic.verify()
+    set fn_qir = QuantamaniaQIRLowerer()
+    set fn_ir = fn_qir.lower(fn_ast)
+    set fn_optimizer = QuantamaniaQIROptimizer()
+    set fn_optimized = fn_optimizer.optimize(fn_ir)
+    set fn_generator = QuantamaniaQIRBytecodeGenerator()
+    set fn_code = fn_generator.generate(fn_optimized)
+    set fn_machine = QuantamaniaVM(fn_code)
+    if fn_valid and len(fn_parser.errors) == 0 and len(fn_generator.errors) == 0 and fn_machine.execute() == 0:
+        do print "PASS VM exception propagation across functions"
+    else:
+        do print "FAIL VM exception propagation across functions"
+        for error in fn_generator.errors:
+            do print error
+        for error in fn_machine.errors:
+            do print error
+
+    # Nested try/catch - inner catches
+    set nested_source = "aim to main:\n    try:\n        try:\n            throw \"inner\"\n        catch inner_msg:\n            do print inner_msg\n        do print \"middle\"\n    catch outer_msg:\n        do print outer_msg\n    do print \"outer\""
+    set nested_lexer = QuantamaniaLexer(nested_source)
+    set nested_parser = QuantamaniaParser(nested_lexer.scan())
+    set nested_ast = nested_parser.parse()
+    set nested_semantic = QuantamaniaSemantic(nested_ast)
+    set nested_valid = nested_semantic.verify()
+    set nested_qir = QuantamaniaQIRLowerer()
+    set nested_ir = nested_qir.lower(nested_ast)
+    set nested_optimizer = QuantamaniaQIROptimizer()
+    set nested_optimized = nested_optimizer.optimize(nested_ir)
+    set nested_generator = QuantamaniaQIRBytecodeGenerator()
+    set nested_code = nested_generator.generate(nested_optimized)
+    set nested_machine = QuantamaniaVM(nested_code)
+    if nested_valid and len(nested_generator.errors) == 0 and nested_machine.execute() == 0:
+        do print "PASS VM nested try/catch"
+    else:
+        do print "FAIL VM nested try/catch"
+        for error in nested_generator.errors:
+            do print error
+        for error in nested_machine.errors:
+            do print error
+
+    # Unhandled exception produces runtime diagnostic
+    set unhandled_source = "aim to main:\n    throw \"uncaught\""
+    set unhandled_lexer = QuantamaniaLexer(unhandled_source)
+    set unhandled_parser = QuantamaniaParser(unhandled_lexer.scan())
+    set unhandled_ast = unhandled_parser.parse()
+    set unhandled_semantic = QuantamaniaSemantic(unhandled_ast)
+    set unhandled_valid = unhandled_semantic.verify()
+    set unhandled_qir = QuantamaniaQIRLowerer()
+    set unhandled_ir = unhandled_qir.lower(unhandled_ast)
+    set unhandled_optimizer = QuantamaniaQIROptimizer()
+    set unhandled_optimized = unhandled_optimizer.optimize(unhandled_ir)
+    set unhandled_generator = QuantamaniaQIRBytecodeGenerator()
+    set unhandled_code = unhandled_generator.generate(unhandled_optimized)
+    set unhandled_machine = QuantamaniaVM(unhandled_code)
+    if unhandled_valid and len(unhandled_generator.errors) == 0 and unhandled_machine.execute() == 1 and len(unhandled_machine.errors) > 0:
+        do print "PASS VM unhandled exception diagnostic"
+    else:
+        do print "FAIL VM unhandled exception diagnostic"
+        for error in unhandled_machine.errors:
+            do print error

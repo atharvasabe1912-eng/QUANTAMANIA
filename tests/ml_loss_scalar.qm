@@ -1,0 +1,5 @@
+# v0.109 smoke regression: scalar ML loss helpers.
+aim to main:
+    do print ml.hinge_loss(1.0, 1.0, 1.0)
+    do print ml.hinge_loss(-1.0, 1.0, 1.0)
+    do print ml.hinge_loss(2.0, 1.0, 1.0)

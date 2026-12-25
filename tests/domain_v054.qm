@@ -1,0 +1,31 @@
+# v0.54 regression: additional cross-domain helpers (native)
+aim to main:
+    do print math.cube(3.0)
+    do print math.reciprocal_safe(2.0)
+    do print math.reciprocal_safe(0.0)
+    do print math.midpoint(2.0, 8.0)
+
+    do print embedded.map_linear(5.0, 0.0, 10.0, 0.0, 100.0)
+    do print embedded.saturating_add(250, 10, 255)
+    do print embedded.saturating_add(10, 10, 255)
+
+    do print game.xp_remaining(30, 100)
+    do print game.xp_remaining(120, 100)
+    do print game.level_from_xp(250, 50)
+
+    do print nano.wavelength(300.0, 100.0)
+    do print nano.resistivity_ral(2.0, 3.0, 6.0)
+
+    do print hdl.buffer_bit(1)
+    do print hdl.buffer_bit(0)
+    do print hdl.compare_gt(5, 3)
+    do print hdl.compare_gt(3, 5)
+
+    if security.byte_in_range(10):
+        do print "in range"
+    if security.byte_in_range(300):
+        do print "bad range"
+    else:
+        do print "out of range"
+
+    do print security.checksum16_sum(buffer([1, 2, 3]))

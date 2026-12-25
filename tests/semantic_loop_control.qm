@@ -1,0 +1,48 @@
+# v0.77 semantic regression: break/continue loop context
+set valid_source = "aim to main:\n    set items = [1, 2, 3]\n    for x in items:\n        if x == 2:\n            continue\n        break\n    while true:\n        break"
+
+aim to main:
+    set valid_lexer = QuantamaniaLexer(valid_source)
+    set valid_parser = QuantamaniaParser(valid_lexer.scan())
+    set valid_tree = valid_parser.parse()
+    set valid_semantic = QuantamaniaSemantic(valid_tree)
+    if len(valid_parser.errors) == 0 and valid_semantic.verify():
+        do print "PASS loop control inside loops"
+    else:
+        do print "FAIL loop control inside loops"
+        for error in valid_parser.errors:
+            do print error
+        for error in valid_semantic.errors:
+            do print error
+
+    set reassign_source = "aim to main:\n    set x = 1\n    set x = x + 1\n    do print x"
+    set reassign_lexer = QuantamaniaLexer(reassign_source)
+    set reassign_parser = QuantamaniaParser(reassign_lexer.scan())
+    set reassign_tree = reassign_parser.parse()
+    set reassign_semantic = QuantamaniaSemantic(reassign_tree)
+    if len(reassign_parser.errors) == 0 and reassign_semantic.verify():
+        do print "PASS re-assignment accepted"
+    else:
+        do print "FAIL re-assignment accepted"
+        for error in reassign_semantic.errors:
+            do print error
+
+    set bad_source = "aim to main:\n    break"
+    set bad_lexer = QuantamaniaLexer(bad_source)
+    set bad_parser = QuantamaniaParser(bad_lexer.scan())
+    set bad_tree = bad_parser.parse()
+    set bad_semantic = QuantamaniaSemantic(bad_tree)
+    if len(bad_parser.errors) == 0 and bad_semantic.verify() == false and len(bad_semantic.errors) > 0:
+        do print "PASS break outside loop rejected"
+    else:
+        do print "FAIL break outside loop rejected"
+
+    set bad_continue_source = "aim to main:\n    continue"
+    set bad_continue_lexer = QuantamaniaLexer(bad_continue_source)
+    set bad_continue_parser = QuantamaniaParser(bad_continue_lexer.scan())
+    set bad_continue_tree = bad_continue_parser.parse()
+    set bad_continue_semantic = QuantamaniaSemantic(bad_continue_tree)
+    if len(bad_continue_parser.errors) == 0 and bad_continue_semantic.verify() == false and len(bad_continue_semantic.errors) > 0:
+        do print "PASS continue outside loop rejected"
+    else:
+        do print "FAIL continue outside loop rejected"

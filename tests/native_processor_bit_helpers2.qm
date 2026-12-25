@@ -1,0 +1,11 @@
+# v0.116 native regression: processor nibble/bit-position helpers.
+aim to main:
+    do print processor.swap_nibbles8(181)
+    do print processor.parity8(181)
+    do print processor.parity8(180)
+    do print processor.leading_zeros8(44)
+    do print processor.leading_zeros8(0)
+    do print processor.leading_zeros8(255)
+    do print processor.trailing_zeros8(44)
+    do print processor.trailing_zeros8(0)
+    do print processor.trailing_zeros8(128)

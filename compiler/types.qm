@@ -1,0 +1,35 @@
+# Initial runtime type inference and compatibility rules
+class TypeSystem:
+    method infer(value):
+        if isinstance(value, bool):
+            return "boolean"
+        if isinstance(value, int) or isinstance(value, float):
+            return "number"
+        if isinstance(value, str):
+            return "text"
+        if isinstance(value, list):
+            return "array"
+        if isinstance(value, dict):
+            return "map"
+        if value == None:
+            return "null"
+        return "object"
+
+    method compatible(expected, actual):
+        if expected == actual:
+            return true
+        if expected == "number" and actual == "integer":
+            return true
+        if expected == "real" and actual == "number":
+            return true
+        if expected == "real" and actual == "integer":
+            return true
+        if expected == "complex" and actual == "complex":
+            return true
+        if expected == "complex" and (actual == "real" or actual == "number" or actual == "integer"):
+            return true
+        if expected == "vector" and actual == "vector":
+            return true
+        if expected == "matrix" and actual == "matrix":
+            return true
+        return false

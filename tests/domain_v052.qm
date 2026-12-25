@@ -1,0 +1,35 @@
+# v0.52 regression: additional cross-domain helpers (native)
+aim to main:
+    do print math.rad_to_deg(math.deg_to_rad(180.0))
+    if math.approx_eq(1.0, 1.0000001, 0.001):
+        do print "approx"
+    if math.approx_eq(1.0, 1.1, 0.001):
+        do print "bad approx"
+    else:
+        do print "not approx"
+
+    do print sys.bytes_to_kb(2048)
+    do print sys.bytes_to_mb(1048576)
+
+    do print vfx.mix_scalar(0.0, 10.0, 0.25)
+    do print vfx.brightness(vector([0.0, 3.0, 6.0]))
+
+    do print game.distance_1d(5.0, 2.0)
+    if game.is_dead(0.0):
+        do print "dead"
+    if game.is_dead(1.0):
+        do print "bad dead"
+    else:
+        do print "alive"
+
+    if embedded.gpio_low(0):
+        do print "low"
+    do print embedded.duty_from_ratio(1, 4)
+
+    do print collections.count_value(vector([1.0, 2.0, 2.0, 3.0]), 2.0)
+    if collections.has_negative(vector([1.0, -1.0])):
+        do print "has negative"
+    if collections.has_negative(vector([1.0, 2.0])):
+        do print "bad negative"
+    else:
+        do print "all ok"

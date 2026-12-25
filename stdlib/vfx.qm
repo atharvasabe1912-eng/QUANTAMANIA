@@ -1,0 +1,89 @@
+# Quantamania standard VFX helper library (v0.33+v0.46)
+namespace vfx:
+    ffi sin_hash(x: real) -> real external "std::sin"
+    ffi floor_value(x: real) -> real external "std::floor"
+
+    function fade(t: real) -> real:
+        return t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+
+    function value_noise(x: real) -> real:
+        set raw = vfx.sin_hash(x * 12.9898) * 43758.5453
+        return raw - vfx.floor_value(raw)
+
+    function mix(a: vector, b: vector, t: real) -> vector:
+        return a * (1.0 - t) + b * t
+
+    function color(red: real, green: real, blue: real) -> vector:
+        return vector([red, green, blue])
+
+    function add_color(a: vector, b: vector) -> vector:
+        return a + b
+
+    function scale_color(c: vector, factor: real) -> vector:
+        return c * factor
+
+    function luminance(c: vector) -> real:
+        set weights = vector([0.2126, 0.7152, 0.0722])
+        return c * weights
+
+    function saturate(x: real) -> real:
+        return math.clamp(x, 0.0, 1.0)
+
+    function smoothstep(edge0: real, edge1: real, x: real) -> real:
+        set t = vfx.saturate((x - edge0) / (edge1 - edge0))
+        return t * t * (3.0 - 2.0 * t)
+
+    function invert_color(c: vector) -> vector:
+        set white = vector([1.0, 1.0, 1.0])
+        return white - c
+
+    function grayscale(c: vector) -> real:
+        return vfx.luminance(c)
+
+    function clamp_color(c: vector) -> vector:
+        return vector([vfx.saturate(c[0]), vfx.saturate(c[1]), vfx.saturate(c[2])])
+
+    function lerp_scalar(a: real, b: real, t: real) -> real:
+        return math.lerp(a, b, vfx.saturate(t))
+
+    function mix_scalar(a: real, b: real, t: real) -> real:
+        return math.lerp(a, b, t)
+
+    function brightness(c: vector) -> real:
+        set total = c[0] + c[1] + c[2]
+        return total / 3.0
+
+    function remap(value: real, in0: real, in1: real, out0: real, out1: real) -> real:
+        set denom = in1 - in0
+        if denom == 0.0:
+            return out0
+        set t = (value - in0) / denom
+        return out0 + t * (out1 - out0)
+
+    function invert01(x: real) -> real:
+        return 1.0 - vfx.saturate(x)
+
+    function mix_clamped(a: real, b: real, t: real) -> real:
+        return math.lerp(a, b, vfx.saturate(t))
+
+    function overlay_channel(base: real, layer: real) -> real:
+        if base < 0.5:
+            return 2.0 * base * layer
+        else:
+            return 1.0 - 2.0 * (1.0 - base) * (1.0 - layer)
+
+    function overlay(base: vector, layer: vector) -> vector:
+        return vector([vfx.saturate(vfx.overlay_channel(base[0], layer[0])), vfx.saturate(vfx.overlay_channel(base[1], layer[1])), vfx.saturate(vfx.overlay_channel(base[2], layer[2]))])
+
+    function screen_channel(base: real, layer: real) -> real:
+        return 1.0 - (1.0 - base) * (1.0 - layer)
+
+    function screen_blend(base: vector, layer: vector) -> vector:
+        return vector([vfx.saturate(vfx.screen_channel(base[0], layer[0])), vfx.saturate(vfx.screen_channel(base[1], layer[1])), vfx.saturate(vfx.screen_channel(base[2], layer[2]))])
+
+    function alpha_channel(base: real, layer: real, alpha: real) -> real:
+        set t = vfx.saturate(alpha)
+        return base * (1.0 - t) + layer * t
+
+    function alpha_blend(base: vector, layer: vector, alpha: real) -> vector:
+        return vector([vfx.alpha_channel(base[0], layer[0], alpha), vfx.alpha_channel(base[1], layer[1], alpha), vfx.alpha_channel(base[2], layer[2], alpha)])

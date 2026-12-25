@@ -1,0 +1,156 @@
+# Machine-learning helpers (v0.40+v0.46). Deterministic scalar/vector primitives only.
+namespace ml:
+    function relu(x: real) -> real:
+        if x > 0.0:
+            return x
+        else:
+            return 0.0
+
+    function leaky_relu(x: real, alpha: real) -> real:
+        if x > 0.0:
+            return x
+        else:
+            return alpha * x
+
+    function step(x: real) -> real:
+        if x >= 0.0:
+            return 1.0
+        else:
+            return 0.0
+
+    function mean(values: vector) -> real:
+        if len(values) == 0:
+            return 0.0
+        set total = 0.0
+        for value in values:
+            total = total + value
+        return total / len(values)
+
+    function l2_norm(values: vector) -> real:
+        return math.norm(values)
+
+    function dot(a: vector, b: vector) -> real:
+        return a * b
+
+    function mse(a: vector, b: vector) -> real:
+        if len(a) == 0:
+            return 0.0
+        set diff = a - b
+        return (diff * diff) / len(a)
+
+    function linear(x: vector, weights: vector, bias: real) -> real:
+        return x * weights + bias
+
+    function clamp01(x: real) -> real:
+        return math.clamp(x, 0.0, 1.0)
+
+    function mae(a: vector, b: vector) -> real:
+        if len(a) == 0:
+            return 0.0
+        set diff = a - b
+        set total = 0.0
+        for value in diff:
+            total = total + math.abs(value)
+        return total / len(a)
+
+    function binary_accuracy(pred: real, target: real) -> real:
+        if pred == target:
+            return 1.0
+        else:
+            return 0.0
+
+    function threshold(x: real, t: real) -> real:
+        if x >= t:
+            return 1.0
+        else:
+            return 0.0
+
+    function squared_error(a: real, b: real) -> real:
+        set d = a - b
+        return d * d
+
+    function clip(x: real, lo: real, hi: real) -> real:
+        return math.clamp(x, lo, hi)
+
+    function abs_error(a: real, b: real) -> real:
+        return math.abs(a - b)
+
+    function l1_norm(values: vector) -> real:
+        set total = 0.0
+        for value in values:
+            total = total + math.abs(value)
+        return total
+
+    function max_error(a: vector, b: vector) -> real:
+        if len(a) == 0:
+            return 0.0
+        set best = 0.0
+        set index = 0
+        while index < len(a):
+            set diff = a[index] - b[index]
+            if diff < 0.0:
+                diff = -diff
+            if diff > best:
+                best = diff
+            index = index + 1
+        return best
+
+    function accuracy(correct: number, total: number) -> real:
+        if total <= 0:
+            return 0.0
+        return (correct * 1.0) / total
+
+    function precision(true_positive: number, false_positive: number) -> real:
+        set denominator = true_positive + false_positive
+        if denominator <= 0:
+            return 0.0
+        return (true_positive * 1.0) / denominator
+
+    function recall(true_positive: number, false_negative: number) -> real:
+        set denominator = true_positive + false_negative
+        if denominator <= 0:
+            return 0.0
+        return (true_positive * 1.0) / denominator
+
+    function f1_score(precision: real, recall: real) -> real:
+        set denominator = precision + recall
+        if denominator <= 0.0:
+            return 0.0
+        return 2.0 * precision * recall / denominator
+
+    function gradient_step(weight: real, gradient: real, learning_rate: real) -> real:
+        return weight - learning_rate * gradient
+
+    function huber_loss(error: real, delta: real) -> real:
+        set magnitude = math.abs(error)
+        set width = math.abs(delta)
+        if magnitude <= width:
+            return 0.5 * error * error
+        else:
+            return width * (magnitude - 0.5 * width)
+
+    function hinge_loss(prediction: real, target: real, margin: real) -> real:
+        set gap = math.abs(margin) - target * prediction
+        if gap < 0.0:
+            return 0.0
+        else:
+            return gap
+
+    function cosine_similarity(a: vector, b: vector) -> real:
+        set denominator = math.norm(a) * math.norm(b)
+        if denominator == 0.0:
+            return 0.0
+        return (a * b) / denominator
+
+    function euclidean_distance(a: vector, b: vector) -> real:
+        return math.norm(a - b)
+
+    function manhattan_distance(a: vector, b: vector) -> real:
+        return ml.l1_norm(a - b)
+
+    function normalize_vector(values: vector) -> vector:
+        set magnitude = math.norm(values)
+        if magnitude == 0.0:
+            return values
+        else:
+            return values * (1.0 / magnitude)

@@ -1,0 +1,12 @@
+# v0.115 regression: processor 8-bit rotate, reverse and population-count helpers.
+aim to main:
+    do print processor.rotate_left8(178, 3)
+    do print processor.rotate_right8(149, 3)
+    do print processor.reverse_bits8(11)
+    do print processor.popcount8(181)
+    do print processor.rotate_left8(178, 8)
+    do print processor.rotate_right8(178, 16)
+    do print processor.reverse_bits8(0)
+    do print processor.reverse_bits8(255)
+    do print processor.popcount8(0)
+    do print processor.popcount8(255)

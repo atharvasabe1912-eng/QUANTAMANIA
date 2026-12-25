@@ -1,0 +1,16 @@
+# v0.104 native regression: game vector motion helpers.
+aim to main:
+    set velocity = vector([1.0, 0.0])
+    set acceleration = vector([0.0, 2.0])
+
+    set accelerated = game.accelerate(velocity, acceleration, 0.5)
+    do print accelerated[0]
+    do print accelerated[1]
+
+    set dragged = game.velocity_after_drag(accelerated, 0.5, 1.0)
+    do print dragged[0]
+    do print dragged[1]
+
+    set stopped = game.velocity_after_drag(accelerated, 10.0, 1.0)
+    do print stopped[0]
+    do print stopped[1]

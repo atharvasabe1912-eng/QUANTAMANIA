@@ -1,0 +1,45 @@
+# v0.29 semantic regression: namespace function resolution and arity checks
+aim to main:
+    set valid_source = "namespace vmath:\n    function square(x: real) -> real:\n        return x * x\naim to main:\n    set y = vmath.square(3.0)"
+    set valid_lexer = QuantamaniaLexer(valid_source)
+    set valid_parser = QuantamaniaParser(valid_lexer.scan())
+    set valid_tree = valid_parser.parse()
+    set valid_semantic = QuantamaniaSemantic(valid_tree)
+    if len(valid_parser.errors) == 0 and valid_semantic.verify():
+        do print "PASS namespace function call accepted"
+    else:
+        do print "FAIL namespace function call accepted"
+        for error in valid_parser.errors:
+            do print error
+        for error in valid_semantic.errors:
+            do print error
+
+    set arity_source = "namespace vmath:\n    function square(x: real) -> real:\n        return x * x\naim to main:\n    set y = vmath.square(3.0, 4.0)"
+    set arity_lexer = QuantamaniaLexer(arity_source)
+    set arity_parser = QuantamaniaParser(arity_lexer.scan())
+    set arity_tree = arity_parser.parse()
+    set arity_semantic = QuantamaniaSemantic(arity_tree)
+    if len(arity_parser.errors) == 0 and arity_semantic.verify() == false and len(arity_semantic.errors) > 0:
+        do print "PASS namespace function arity rejected"
+    else:
+        do print "FAIL namespace function arity rejected"
+
+    set unknown_source = "namespace vmath:\n    function square(x: real) -> real:\n        return x * x\naim to main:\n    set y = vmath.missing(3.0)"
+    set unknown_lexer = QuantamaniaLexer(unknown_source)
+    set unknown_parser = QuantamaniaParser(unknown_lexer.scan())
+    set unknown_tree = unknown_parser.parse()
+    set unknown_semantic = QuantamaniaSemantic(unknown_tree)
+    if len(unknown_parser.errors) == 0 and unknown_semantic.verify() == false and len(unknown_semantic.errors) > 0:
+        do print "PASS unknown namespace function rejected"
+    else:
+        do print "FAIL unknown namespace function rejected"
+
+    set type_source = "namespace vmath:\n    function square(x: real) -> real:\n        return x * x\naim to main:\n    set y = vmath.square(\"text\")"
+    set type_lexer = QuantamaniaLexer(type_source)
+    set type_parser = QuantamaniaParser(type_lexer.scan())
+    set type_tree = type_parser.parse()
+    set type_semantic = QuantamaniaSemantic(type_tree)
+    if len(type_parser.errors) == 0 and type_semantic.verify() == false and len(type_semantic.errors) > 0:
+        do print "PASS namespace argument type rejected"
+    else:
+        do print "FAIL namespace argument type rejected"

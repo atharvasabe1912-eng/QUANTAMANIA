@@ -1,0 +1,7 @@
+# v0.103 smoke regression: VFX per-channel compositing helpers.
+aim to main:
+    do print vfx.overlay_channel(0.25, 0.5)
+    do print vfx.overlay_channel(0.5, 0.25)
+    do print vfx.screen_channel(0.25, 0.5)
+    do print vfx.alpha_channel(0.25, 0.5, 0.5)
+    do print vfx.alpha_channel(0.25, 0.5, 2.0)

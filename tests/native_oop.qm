@@ -1,0 +1,20 @@
+# v0.26 regression: classes, inheritance, constructors, methods, fields
+class Entity:
+    init(identifier):
+        set this.identifier = identifier
+    method describe():
+        return "Entity " + this.identifier
+
+class Player extends Entity:
+    init(name):
+        super(name)
+        set this.name = name
+        set this.health = 100
+    method damage(amount):
+        set this.health = this.health - amount
+
+aim to main:
+    set hero = new Player("Warrior")
+    do print hero.describe()
+    hero.damage(20)
+    do print hero.health

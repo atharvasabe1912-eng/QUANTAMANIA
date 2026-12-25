@@ -1,0 +1,6 @@
+class Diagnostics:
+    init(filename):
+        set this.filename = filename
+
+    method report(line, column, message):
+        do print "[ERROR] " + this.filename + ":" + str(line) + ":" + str(column) + " " + message

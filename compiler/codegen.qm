@@ -1,0 +1,554 @@
+# AST-to-bytecode compiler for the executable Phase 1 statement subset
+class QuantamaniaCodeGenerator:
+    init():
+        set this.code = []
+        set this.errors = []
+        set this.functions = {}
+        set this.temp_counter = 0
+        set this.break_targets = []
+        set this.continue_targets = []
+
+    method emit(opcode, operand):
+        this.code.append([opcode, operand])
+        return len(this.code) - 1
+
+    method patch(index, target):
+        if isinstance(this.code[index][1], list):
+            this.code[index][1][1] = target
+        else:
+            this.code[index][1] = target
+
+    method next_temp_name():
+        set name = "__qm_internal_loop_" + str(this.temp_counter)
+        this.temp_counter = this.temp_counter + 1
+        return name
+
+    method generate_expression(node):
+        if node.kind == "NUMBER":
+            if "." in node.value:
+                this.emit("LOAD_CONST", float(node.value))
+            else:
+                this.emit("LOAD_CONST", int(node.value))
+        else:
+            if node.kind == "STRING":
+                this.emit("LOAD_CONST", node.value)
+            else:
+                if node.kind == "BOOLEAN":
+                    if node.value == "true":
+                        this.emit("LOAD_CONST", true)
+                    else:
+                        this.emit("LOAD_CONST", false)
+                else:
+                    if node.kind == "NAME":
+                        this.emit("LOAD_NAME", node.value)
+                    else:
+                        if node.kind == "ARRAY":
+                            for child in node.children:
+                                this.generate_expression(child)
+                            this.emit("BUILD_ARRAY", len(node.children))
+                        else:
+                            if node.kind == "INDEX":
+                                this.generate_expression(node.children[0])
+                                this.generate_expression(node.children[1])
+                                this.emit("ARRAY_GET", 0)
+                            else:
+                                if node.kind == "UNARY":
+                                    this.generate_expression(node.children[0])
+                                    if node.value == "-":
+                                        this.emit("NEGATE", 0)
+                                    else:
+                                        if node.value == "~":
+                                            this.emit("BIT_NOT", 0)
+                                        else:
+                                            this.emit("NOT", 0)
+                                else:
+                                    if node.kind == "BINARY":
+                                        if node.value == "xor":
+                                            this.generate_expression(node.children[0])
+                                            this.generate_expression(node.children[1])
+                                            this.emit("XOR_BOOL", 0)
+                                            return
+                                        if node.value == "and" or node.value == "or" or node.value == "in" or node.value == "not in":
+                                            this.generate_expression(node.children[0])
+                                            this.generate_expression(node.children[1])
+                                            if node.value == "and":
+                                                this.emit("AND", 0)
+                                            else:
+                                                if node.value == "or":
+                                                    this.emit("OR", 0)
+                                                else:
+                                                    this.emit("CONTAINS", 0)
+                                                    if node.value == "not in":
+                                                        this.emit("NOT", 0)
+                                            return
+                                        if node.value == "&" or node.value == "|" or node.value == "bxor" or node.value == "<<" or node.value == ">>":
+                                            this.generate_expression(node.children[0])
+                                            this.generate_expression(node.children[1])
+                                            if node.value == "&":
+                                                this.emit("BIT_AND", 0)
+                                            else:
+                                                if node.value == "|":
+                                                    this.emit("BIT_OR", 0)
+                                                else:
+                                                    if node.value == "bxor":
+                                                        this.emit("BIT_XOR", 0)
+                                                    else:
+                                                        if node.value == "<<":
+                                                            this.emit("SHIFT_LEFT", 0)
+                                                        else:
+                                                            this.emit("SHIFT_RIGHT", 0)
+                                            return
+                                        this.generate_expression(node.children[0])
+                                        this.generate_expression(node.children[1])
+                                        if node.value == "+":
+                                            this.emit("ADD", 0)
+                                        else:
+                                            if node.value == "-":
+                                                this.emit("SUB", 0)
+                                            else:
+                                                if node.value == "*":
+                                                    this.emit("MUL", 0)
+                                                else:
+                                                    if node.value == "/":
+                                                        this.emit("DIV", 0)
+                                                    else:
+                                                        if node.value == "%":
+                                                            this.emit("MOD", 0)
+                                                        else:
+                                                            if node.value == "^":
+                                                                this.emit("POW", 0)
+                                                            else:
+                                                                if node.value == "==":
+                                                                    this.emit("EQ", 0)
+                                                                else:
+                                                                    if node.value == "!=":
+                                                                        this.emit("NE", 0)
+                                                                    else:
+                                                                        if node.value == "<":
+                                                                            this.emit("LT", 0)
+                                                                        else:
+                                                                            if node.value == ">":
+                                                                                this.emit("GT", 0)
+                                                                            else:
+                                                                                if node.value == "<=":
+                                                                                    this.emit("LE", 0)
+                                                                                else:
+                                                                                    if node.value == ">=":
+                                                                                        this.emit("GE", 0)
+                                                                                    else:
+                                                                                        this.errors.append("Unsupported binary operator: " + node.value)
+                                    else:
+                                        if node.kind == "CALL":
+                                            set callee = node.children[0]
+                                            if callee.kind == "NAME" and callee.value == "len":
+                                                if len(node.children) != 2:
+                                                    this.errors.append("len() expects exactly one argument")
+                                                else:
+                                                    this.generate_expression(node.children[1])
+                                                    this.emit("ARRAY_LEN", 0)
+                                            else:
+                                                if callee.kind == "NAME" and callee.value == "buffer":
+                                                    if len(node.children) == 2 and node.children[1].kind == "ARRAY":
+                                                        for child in node.children[1].children:
+                                                            this.generate_expression(child)
+                                                        this.emit("BUILD_BUFFER", len(node.children[1].children))
+                                                    else:
+                                                        this.errors.append("buffer() bytecode lowering requires a single array literal argument")
+                                                else:
+                                                    if callee.kind == "NAME" and callee.value == "vector":
+                                                        if len(node.children) == 2 and node.children[1].kind == "ARRAY":
+                                                            for child in node.children[1].children:
+                                                                this.generate_expression(child)
+                                                            this.emit("BUILD_VECTOR", len(node.children[1].children))
+                                                        else:
+                                                            if len(node.children) == 2:
+                                                                this.generate_expression(node.children[1])
+                                                                this.emit("VEC_FROM_ARRAY", 0)
+                                                            else:
+                                                                this.errors.append("vector() expects exactly one argument")
+                                                    else:
+                                                        if callee.kind == "NAME" and callee.value == "matrix":
+                                                            if len(node.children) == 2 and node.children[1].kind == "ARRAY":
+                                                                set matrix_ok = true
+                                                                for row in node.children[1].children:
+                                                                    if row.kind != "ARRAY":
+                                                                        matrix_ok = false
+                                                                if matrix_ok:
+                                                                    for row in node.children[1].children:
+                                                                        for cell in row.children:
+                                                                            this.generate_expression(cell)
+                                                                        this.emit("BUILD_VECTOR", len(row.children))
+                                                                    this.emit("BUILD_MATRIX", len(node.children[1].children))
+                                                                else:
+                                                                    this.errors.append("matrix() bytecode lowering requires a literal array of array rows")
+                                                            else:
+                                                                if len(node.children) == 2:
+                                                                    this.generate_expression(node.children[1])
+                                                                    this.emit("MAT_FROM_ARRAY", 0)
+                                                                else:
+                                                                    this.errors.append("matrix() expects exactly one argument")
+                                                        else:
+                                                            if callee.kind == "NAME" and callee.value == "buffer_append":
+                                                                if len(node.children) != 3:
+                                                                    this.errors.append("buffer_append() expects exactly two arguments")
+                                                                else:
+                                                                    this.generate_expression(node.children[1])
+                                                                    this.generate_expression(node.children[2])
+                                                                    this.emit("BUFFER_APPEND", 0)
+                                                            else:
+                                                                if callee.kind == "NAME" and callee.value == "buffer_slice":
+                                                                    if len(node.children) != 4:
+                                                                        this.errors.append("buffer_slice() expects exactly three arguments")
+                                                                    else:
+                                                                        this.generate_expression(node.children[1])
+                                                                        this.generate_expression(node.children[2])
+                                                                        this.generate_expression(node.children[3])
+                                                                        this.emit("BUFFER_SLICE", 0)
+                                                                else:
+                                                                    if callee.kind == "NAME" and callee.value == "buffer_xor":
+                                                                        if len(node.children) != 3:
+                                                                            this.errors.append("buffer_xor() expects exactly two arguments")
+                                                                        else:
+                                                                            this.generate_expression(node.children[1])
+                                                                            this.generate_expression(node.children[2])
+                                                                            this.emit("BUFFER_XOR", 0)
+                                                                    else:
+                                                                        if callee.kind == "NAME" and callee.value == "buffer_equal":
+                                                                            if len(node.children) != 3:
+                                                                                this.errors.append("buffer_equal() expects exactly two arguments")
+                                                                            else:
+                                                                                this.generate_expression(node.children[1])
+                                                                                this.generate_expression(node.children[2])
+                                                                                this.emit("BUFFER_EQUAL", 0)
+                                                                        else:
+                                                                            if callee.kind == "NAME":
+                                                                                set argument_count = len(node.children) - 1
+                                                                                set i = 1
+                                                                                while i < len(node.children):
+                                                                                    this.generate_expression(node.children[i])
+                                                                                    set i = i + 1
+                                                                                this.emit("CALL", [callee.value, argument_count])
+                                                                            else:
+                                                                                this.errors.append("Only direct named function calls are supported")
+                                        else:
+                                            this.errors.append("Expression not yet executable in bytecode: " + node.kind)
+
+    method generate_statement(node):
+        if node.kind == "BREAK":
+            if len(this.break_targets) == 0:
+                this.errors.append("break outside a loop")
+            else:
+                set index = this.emit("JUMP", -1)
+                this.break_targets[len(this.break_targets) - 1].append(index)
+            return
+        if node.kind == "CONTINUE":
+            if len(this.continue_targets) == 0:
+                this.errors.append("continue outside a loop")
+            else:
+                set index = this.emit("JUMP", -1)
+                this.continue_targets[len(this.continue_targets) - 1].append(index)
+            return
+        if node.kind == "PROGRAM" or node.kind == "BLOCK" or node.kind == "ENTRY":
+            for child in node.children:
+                this.generate_statement(child)
+        else:
+            if node.kind == "DECLARE":
+                set target = node.children[0]
+                if target.kind == "NAME" and len(node.children) > 1:
+                    this.generate_expression(node.children[1])
+                    this.emit("STORE", target.value)
+                else:
+                    this.errors.append("Bytecode declaration requires a named variable with an initializer")
+            else:
+                if node.kind == "ASSIGN":
+                    set target = node.children[0]
+                    set compound_op = node.value
+                    set arithmetic_op = "ADD"
+                    if compound_op == "-=":
+                        set arithmetic_op = "SUB"
+                    if compound_op == "*=":
+                        set arithmetic_op = "MUL"
+                    if compound_op == "/=":
+                        set arithmetic_op = "DIV"
+                    if compound_op == "%=":
+                        set arithmetic_op = "MOD"
+                    if compound_op == "&=":
+                        set arithmetic_op = "BIT_AND"
+                    if compound_op == "|=":
+                        set arithmetic_op = "BIT_OR"
+                    if compound_op == "bxor=":
+                        set arithmetic_op = "BIT_XOR"
+                    if compound_op == "<<=":
+                        set arithmetic_op = "SHIFT_LEFT"
+                    if compound_op == ">>=":
+                        set arithmetic_op = "SHIFT_RIGHT"
+                    if target.kind == "NAME":
+                        if compound_op == "":
+                            this.generate_expression(node.children[1])
+                        else:
+                            this.generate_expression(target)
+                            this.generate_expression(node.children[1])
+                            this.emit(arithmetic_op, 0)
+                        this.emit("STORE", target.value)
+                    else:
+                        if target.kind == "INDEX":
+                            if compound_op == "":
+                                this.generate_expression(target.children[0])
+                                this.generate_expression(target.children[1])
+                                this.generate_expression(node.children[1])
+                            else:
+                                set element_temp = this.next_temp_name()
+                                this.generate_expression(target)
+                                this.emit("STORE", element_temp)
+                                this.generate_expression(target.children[0])
+                                this.generate_expression(target.children[1])
+                                this.emit("LOAD_NAME", element_temp)
+                                this.generate_expression(node.children[1])
+                                this.emit(arithmetic_op, 0)
+                            this.emit("ARRAY_SET", 0)
+                        else:
+                            this.errors.append("Bytecode assignment target is not supported")
+                else:
+                    if node.kind == "PRINT":
+                        this.generate_expression(node.children[0])
+                        this.emit("PRINT", 0)
+                    else:
+                        if node.kind == "IF":
+                            this.generate_expression(node.children[0])
+                            set false_jump = this.emit("JUMP_IF_FALSE", -1)
+                            this.generate_statement(node.children[1])
+                            if len(node.children) > 2:
+                                set end_jump = this.emit("JUMP", -1)
+                                this.patch(false_jump, len(this.code))
+                                this.generate_statement(node.children[2])
+                                this.patch(end_jump, len(this.code))
+                            else:
+                                this.patch(false_jump, len(this.code))
+                        else:
+                            if node.kind == "WHILE":
+                                set loop_start = len(this.code)
+                                this.generate_expression(node.children[0])
+                                set exit_jump = this.emit("JUMP_IF_FALSE", -1)
+                                this.break_targets.append([])
+                                this.continue_targets.append([])
+                                this.generate_statement(node.children[1])
+                                this.emit("JUMP", loop_start)
+                                this.patch(exit_jump, len(this.code))
+                                set break_indices = this.break_targets.pop()
+                                set continue_indices = this.continue_targets.pop()
+                                set ci = 0
+                                while ci < len(continue_indices):
+                                    this.patch(continue_indices[ci], loop_start)
+                                    set ci = ci + 1
+                                set bi = 0
+                                while bi < len(break_indices):
+                                    this.patch(break_indices[bi], len(this.code))
+                                    set bi = bi + 1
+                            else:
+                                if node.kind == "FOR":
+                                    if node.type_name == "range":
+                                        set has_step = len(node.children) >= 4
+                                        set range_body_index = 2
+                                        if has_step:
+                                            set range_body_index = 3
+                                        set range_end = this.next_temp_name()
+                                        this.generate_expression(node.children[1])
+                                        this.emit("STORE", range_end)
+                                        this.generate_expression(node.children[0])
+                                        this.emit("STORE", node.value)
+                                        if has_step:
+                                            set range_step = this.next_temp_name()
+                                            this.generate_expression(node.children[2])
+                                            this.emit("STORE", range_step)
+                                            this.emit("LOAD_NAME", range_step)
+                                            this.emit("LOAD_CONST", 0)
+                                            this.emit("EQ", 0)
+                                            set step_ok_jump = this.emit("JUMP_IF_FALSE", -1)
+                                            this.emit("LOAD_CONST", "Range step cannot be zero")
+                                            this.emit("THROW", 0)
+                                            this.patch(step_ok_jump, len(this.code))
+                                        set loop_start = len(this.code)
+                                        if has_step:
+                                            this.emit("LOAD_NAME", range_end)
+                                            this.emit("LOAD_NAME", node.value)
+                                            this.emit("SUB", 0)
+                                            this.emit("LOAD_NAME", range_step)
+                                            this.emit("MUL", 0)
+                                            this.emit("LOAD_CONST", 0)
+                                            this.emit("GE", 0)
+                                        else:
+                                            this.emit("LOAD_NAME", node.value)
+                                            this.emit("LOAD_NAME", range_end)
+                                            this.emit("LE", 0)
+                                        set exit_jump = this.emit("JUMP_IF_FALSE", -1)
+                                        this.break_targets.append([])
+                                        this.continue_targets.append([])
+                                        this.generate_statement(node.children[range_body_index])
+                                        set increment_index = len(this.code)
+                                        this.emit("LOAD_NAME", node.value)
+                                        if has_step:
+                                            this.emit("LOAD_NAME", range_step)
+                                        else:
+                                            this.emit("LOAD_CONST", 1)
+                                        this.emit("ADD", 0)
+                                        this.emit("STORE", node.value)
+                                        this.emit("JUMP", loop_start)
+                                        this.patch(exit_jump, len(this.code))
+                                        set break_indices = this.break_targets.pop()
+                                        set continue_indices = this.continue_targets.pop()
+                                        set ci = 0
+                                        while ci < len(continue_indices):
+                                            this.patch(continue_indices[ci], increment_index)
+                                            set ci = ci + 1
+                                        set bi = 0
+                                        while bi < len(break_indices):
+                                            this.patch(break_indices[bi], len(this.code))
+                                            set bi = bi + 1
+                                    else:
+                                        set iterator_name = this.next_temp_name()
+                                        this.generate_expression(node.children[0])
+                                        this.emit("ITER_INIT", iterator_name)
+                                        set loop_start = len(this.code)
+                                        set exit_jump = this.emit("ITER_NEXT", [iterator_name, -1])
+                                        this.emit("STORE", node.value)
+                                        this.break_targets.append([])
+                                        this.continue_targets.append([])
+                                        this.generate_statement(node.children[1])
+                                        this.emit("JUMP", loop_start)
+                                        this.patch(exit_jump, len(this.code))
+                                        set break_indices = this.break_targets.pop()
+                                        set continue_indices = this.continue_targets.pop()
+                                        set ci = 0
+                                        while ci < len(continue_indices):
+                                            this.patch(continue_indices[ci], loop_start)
+                                            set ci = ci + 1
+                                        set bi = 0
+                                        while bi < len(break_indices):
+                                            this.patch(break_indices[bi], len(this.code))
+                                            set bi = bi + 1
+                                else:
+                                    if node.kind == "REPEAT":
+                                        set counter_name = this.next_temp_name()
+                                        this.generate_expression(node.children[0])
+                                        this.emit("REPEAT_INIT", counter_name)
+                                        set loop_start = len(this.code)
+                                        set exit_jump = this.emit("REPEAT_NEXT", [counter_name, -1])
+                                        this.break_targets.append([])
+                                        this.continue_targets.append([])
+                                        this.generate_statement(node.children[1])
+                                        this.emit("JUMP", loop_start)
+                                        this.patch(exit_jump, len(this.code))
+                                        set break_indices = this.break_targets.pop()
+                                        set continue_indices = this.continue_targets.pop()
+                                        set ci = 0
+                                        while ci < len(continue_indices):
+                                            this.patch(continue_indices[ci], loop_start)
+                                            set ci = ci + 1
+                                        set bi = 0
+                                        while bi < len(break_indices):
+                                            this.patch(break_indices[bi], len(this.code))
+                                            set bi = bi + 1
+                                    else:
+                                        if node.kind == "EXPR_STMT":
+                                            this.generate_expression(node.children[0])
+                                            this.emit("POP", 0)
+                                        else:
+                                            if node.kind == "RETURN":
+                                                if len(node.children) > 0:
+                                                    this.generate_expression(node.children[0])
+                                                else:
+                                                    this.emit("LOAD_CONST", None)
+                                                this.emit("RETURN", 0)
+                                            else:
+                                                if node.kind == "THROW":
+                                                    if len(node.children) > 0:
+                                                        this.generate_expression(node.children[0])
+                                                        this.emit("THROW", 0)
+                                                    else:
+                                                        this.errors.append("throw requires a message expression")
+                                                else:
+                                                    if node.kind == "ASSERT":
+                                                        if len(node.children) > 0:
+                                                            this.generate_expression(node.children[0])
+                                                            set ok_jump = this.emit("JUMP_IF_FALSE", -1)
+                                                            set end_jump = this.emit("JUMP", -1)
+                                                            this.patch(ok_jump, len(this.code))
+                                                            this.emit("LOAD_CONST", "Assertion failed")
+                                                            this.emit("THROW", 0)
+                                                            this.patch(end_jump, len(this.code))
+                                                        else:
+                                                            this.errors.append("assert requires a condition expression")
+                                                    else:
+                                                        if node.kind == "TRY":
+                                                            if len(node.children) < 2:
+                                                                this.errors.append("try requires a catch block")
+                                                            else:
+                                                                set setup_index = this.emit("SETUP_TRY", -1)
+                                                                this.generate_statement(node.children[0])
+                                                                this.emit("POP_TRY", 0)
+                                                                set end_jump = this.emit("JUMP", -1)
+                                                                this.patch(setup_index, len(this.code))
+                                                                if node.value != "":
+                                                                    this.emit("STORE", node.value)
+                                                                else:
+                                                                    this.emit("POP", 0)
+                                                                this.generate_statement(node.children[1])
+                                                                this.patch(end_jump, len(this.code))
+                                                        else:
+                                                            if node.kind == "FUNCTION":
+                                                                set ignored = 0
+                                                            else:
+                                                                if node.kind == "METHOD" or node.kind == "CLASS":
+                                                                    this.errors.append("Bytecode generation for " + node.kind + " is not implemented yet")
+                                                                else:
+                                                                    if node.kind != "ERROR":
+                                                                        this.errors.append("Unsupported statement for bytecode: " + node.kind)
+
+    method collect_functions(node, found):
+        if node.kind == "FUNCTION":
+            found.append(node)
+        else:
+            for child in node.children:
+                this.collect_functions(child, found)
+
+    method generate(node):
+        set this.code = []
+        set this.errors = []
+        set this.functions = {}
+        set this.temp_counter = 0
+        set this.break_targets = []
+        set this.continue_targets = []
+        set function_nodes = []
+        this.collect_functions(node, function_nodes)
+        if node.kind == "NUMBER" or node.kind == "STRING" or node.kind == "BOOLEAN" or node.kind == "NAME" or node.kind == "BINARY" or node.kind == "UNARY" or node.kind == "ARRAY" or node.kind == "CALL" or node.kind == "MEMBER" or node.kind == "INDEX":
+            this.generate_expression(node)
+            this.emit("PRINT", 0)
+        else:
+            this.generate_statement(node)
+        this.emit("HALT", 0)
+        for function_node in function_nodes:
+            set parameter_names = []
+            set i = 0
+            while i < len(function_node.children) - 1:
+                parameter_names.append(function_node.children[i].value)
+                set i = i + 1
+            this.functions[function_node.value] = [len(this.code), parameter_names]
+            this.generate_statement(function_node.children[len(function_node.children) - 1])
+            this.emit("LOAD_CONST", None)
+            this.emit("RETURN", 0)
+        set i = 0
+        while i < len(this.code):
+            if this.code[i][0] == "CALL":
+                set call_info = this.code[i][1]
+                if call_info[0] in this.functions:
+                    set target = this.functions[call_info[0]]
+                    if call_info[1] == len(target[1]):
+                        this.code[i][1] = [target[0], target[1]]
+                    else:
+                        this.errors.append("Incorrect argument count for function '" + call_info[0] + "'")
+                else:
+                    this.errors.append("Unknown function in bytecode call: " + call_info[0])
+            set i = i + 1
+        if len(this.errors) > 0:
+            return []
+        return this.code

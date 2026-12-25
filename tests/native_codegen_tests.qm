@@ -1,0 +1,24 @@
+set source = read_text("tests/native_backend_input.qm")
+set lexer = QuantamaniaLexer(source)
+set tokens = lexer.scan()
+set parser = QuantamaniaParser(tokens)
+set tree = parser.parse()
+set semantic = QuantamaniaSemantic(tree)
+set valid = semantic.verify()
+if valid and len(parser.errors) == 0 and len(semantic.errors) == 0:
+    set generator = QuantamaniaCppGenerator()
+    set cpp = generator.generate(tree)
+    if len(generator.errors) == 0 and len(cpp) > 0:
+        do print "CPP_BEGIN"
+        do print cpp
+        do print "CPP_END"
+    else:
+        do print "NATIVE_BACKEND_FAIL"
+        for error in generator.errors:
+            do print error
+else:
+    do print "NATIVE_FRONTEND_FAIL"
+    for error in parser.errors:
+        do print error
+    for error in semantic.errors:
+        do print error

@@ -1,0 +1,3 @@
+aim to main:
+    set answer = 6 * 7
+    do print answer

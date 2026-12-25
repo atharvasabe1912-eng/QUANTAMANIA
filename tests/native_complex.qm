@@ -1,0 +1,11 @@
+# v0.27 regression: native complex annotations, arithmetic and printing
+function add(a: complex, b: complex) -> complex:
+    return a + b
+
+aim to main:
+    set z = complex(1.5, -2.0)
+    set w = complex(2.0, 3.0)
+    do print z
+    do print z + w
+    do print z * w
+    do print add(z, w)

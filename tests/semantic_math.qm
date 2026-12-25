@@ -1,0 +1,37 @@
+# v0.30 semantic regression: standard math namespace
+set library_source = read_text("stdlib/math.qm")
+
+aim to main:
+    set valid_source = library_source + "\naim to main:\n    set a = math.square(3.0)\n    set b = math.dot(vector([1.0, 2.0]), vector([3.0, 4.0]))"
+    set valid_lexer = QuantamaniaLexer(valid_source)
+    set valid_parser = QuantamaniaParser(valid_lexer.scan())
+    set valid_tree = valid_parser.parse()
+    set valid_semantic = QuantamaniaSemantic(valid_tree)
+    if len(valid_parser.errors) == 0 and valid_semantic.verify():
+        do print "PASS math namespace calls accepted"
+    else:
+        do print "FAIL math namespace calls accepted"
+        for error in valid_parser.errors:
+            do print error
+        for error in valid_semantic.errors:
+            do print error
+
+    set arity_source = library_source + "\naim to main:\n    set y = math.square(3.0, 4.0)"
+    set arity_lexer = QuantamaniaLexer(arity_source)
+    set arity_parser = QuantamaniaParser(arity_lexer.scan())
+    set arity_tree = arity_parser.parse()
+    set arity_semantic = QuantamaniaSemantic(arity_tree)
+    if len(arity_parser.errors) == 0 and arity_semantic.verify() == false and len(arity_semantic.errors) > 0:
+        do print "PASS math arity rejected"
+    else:
+        do print "FAIL math arity rejected"
+
+    set type_source = library_source + "\naim to main:\n    set y = math.square(\"text\")"
+    set type_lexer = QuantamaniaLexer(type_source)
+    set type_parser = QuantamaniaParser(type_lexer.scan())
+    set type_tree = type_parser.parse()
+    set type_semantic = QuantamaniaSemantic(type_tree)
+    if len(type_parser.errors) == 0 and type_semantic.verify() == false and len(type_semantic.errors) > 0:
+        do print "PASS math argument type rejected"
+    else:
+        do print "FAIL math argument type rejected"

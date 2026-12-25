@@ -1,0 +1,12 @@
+# v0.40 smoke regression: scalar field-library helpers in the temporary frontend
+aim to main:
+    if security.in_byte_range(255):
+        do print "byte ok"
+    do print sys.clamp_index(9, 5)
+    if sys.is_power_of_two(8):
+        do print "power of two"
+    do print ml.relu(-2.0)
+    do print hdl.parity_bit(7)
+    do print hdl.bus_sum(3, 4)
+    do print nano.density(10.0, 2.0)
+    do print nano.scaled_length(2.0, 3.0)

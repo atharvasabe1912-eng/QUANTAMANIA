@@ -1,0 +1,55 @@
+# v0.28 semantic regression: vector/matrix annotations and operator rules
+aim to main:
+    set valid_source = "function dot(a: vector, b: vector) -> real:\n    return a * b\nfunction transform(m: matrix, v: vector) -> vector:\n    return m * v\naim to main:\n    set x = vector([1.0, 2.0])\n    set m = matrix([[1.0, 2.0], [3.0, 4.0]])\n    set y = transform(m, x)"
+    set valid_lexer = QuantamaniaLexer(valid_source)
+    set valid_parser = QuantamaniaParser(valid_lexer.scan())
+    set valid_tree = valid_parser.parse()
+    set valid_semantic = QuantamaniaSemantic(valid_tree)
+    if len(valid_parser.errors) == 0 and valid_semantic.verify():
+        do print "PASS vector/matrix annotations and operators accepted"
+    else:
+        do print "FAIL vector/matrix annotations and operators accepted"
+        for error in valid_parser.errors:
+            do print error
+        for error in valid_semantic.errors:
+            do print error
+
+    set relational_source = "aim to main:\n    set flag = vector([1.0, 2.0]) < vector([2.0, 1.0])"
+    set relational_lexer = QuantamaniaLexer(relational_source)
+    set relational_parser = QuantamaniaParser(relational_lexer.scan())
+    set relational_tree = relational_parser.parse()
+    set relational_semantic = QuantamaniaSemantic(relational_tree)
+    if len(relational_parser.errors) == 0 and relational_semantic.verify() == false and len(relational_semantic.errors) > 0:
+        do print "PASS vector relational comparison rejected"
+    else:
+        do print "FAIL vector relational comparison rejected"
+
+    set mixed_source = "aim to main:\n    set bad = vector([1.0, 2.0]) * matrix([[1.0], [2.0]])"
+    set mixed_lexer = QuantamaniaLexer(mixed_source)
+    set mixed_parser = QuantamaniaParser(mixed_lexer.scan())
+    set mixed_tree = mixed_parser.parse()
+    set mixed_semantic = QuantamaniaSemantic(mixed_tree)
+    if len(mixed_parser.errors) == 0 and mixed_semantic.verify() == false and len(mixed_semantic.errors) > 0:
+        do print "PASS unsupported vector/matrix operator rejected"
+    else:
+        do print "FAIL unsupported vector/matrix operator rejected"
+
+    set return_source = "function bad() -> real:\n    return vector([1.0, 2.0])\naim to main:\n    do print 1"
+    set return_lexer = QuantamaniaLexer(return_source)
+    set return_parser = QuantamaniaParser(return_lexer.scan())
+    set return_tree = return_parser.parse()
+    set return_semantic = QuantamaniaSemantic(return_tree)
+    if len(return_parser.errors) == 0 and return_semantic.verify() == false and len(return_semantic.errors) > 0:
+        do print "PASS vector return rejected by real function"
+    else:
+        do print "FAIL vector return rejected by real function"
+
+    set argument_source = "aim to main:\n    set v = vector(1.0)"
+    set argument_lexer = QuantamaniaLexer(argument_source)
+    set argument_parser = QuantamaniaParser(argument_lexer.scan())
+    set argument_tree = argument_parser.parse()
+    set argument_semantic = QuantamaniaSemantic(argument_tree)
+    if len(argument_parser.errors) == 0 and argument_semantic.verify() == false and len(argument_semantic.errors) > 0:
+        do print "PASS vector constructor argument rejected"
+    else:
+        do print "FAIL vector constructor argument rejected"

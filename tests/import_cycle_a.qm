@@ -1,0 +1,4 @@
+import "import_cycle_b.qm"
+
+aim to main:
+    do print "unreachable"

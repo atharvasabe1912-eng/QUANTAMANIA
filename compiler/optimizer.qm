@@ -1,0 +1,14 @@
+# Conservative optimizer: only removes instructions after HALT
+class QuantamaniaOptimizer:
+    init(instructions):
+        set this.instructions = instructions
+
+    method optimize():
+        set result = []
+        set halted = false
+        for instruction in this.instructions:
+            if halted == false:
+                result.append(instruction)
+                if instruction[0] == "HALT":
+                    set halted = true
+        return result

@@ -1,0 +1,21 @@
+# v0.37 regression: interface-style virtual dispatch through a typed interface value
+interface Shape:
+    method area() -> real
+
+class Circle implements Shape:
+    init(radius):
+        set this.radius = radius
+    method area() -> real:
+        return 3.0 * this.radius * this.radius
+
+class Square implements Shape:
+    init(side):
+        set this.side = side
+    method area() -> real:
+        return this.side * this.side
+
+aim to main:
+    set a: Shape = new Circle(2.0)
+    set b: Shape = new Square(3.0)
+    do print a.area()
+    do print b.area()

@@ -1,0 +1,33 @@
+# v0.62 regression: additional cross-domain helpers (native)
+aim to main:
+    do print math.average2(2.0, 4.0)
+    do print math.clamp01(1.5)
+    do print math.clamp01(-0.5)
+
+    if sys.in_range(5, 0, 10):
+        do print "in range"
+    if sys.in_range(-1, 0, 10):
+        do print "bad range"
+    else:
+        do print "out of range"
+
+    do print nano.ohmic_power_ir(2.0, 5.0)
+
+    if security.is_ascii_punct_simple(33):
+        do print "punct"
+    if security.is_ascii_punct_simple(65):
+        do print "bad punct"
+    else:
+        do print "not punct"
+
+    do print hdl.clamp_logic(5)
+    do print hdl.clamp_logic(0)
+
+    do print embedded.watchdog_reload(1000, 1000)
+
+    if game.level_up(100, 100):
+        do print "level up"
+    if game.level_up(50, 100):
+        do print "bad level"
+    else:
+        do print "not yet"

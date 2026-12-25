@@ -1,0 +1,15 @@
+# Runtime storage foundation
+class QuantamaniaRuntime:
+    init():
+        set this.globals = {}
+
+    method define(name, value):
+        this.globals[name] = value
+
+    method get(name):
+        if name in this.globals:
+            return this.globals[name]
+        return None
+
+    method exists(name):
+        return name in this.globals

@@ -1,0 +1,34 @@
+# v0.55 smoke regression: additional cross-domain scalar helpers
+aim to main:
+    do print math.distance(10.0, 3.0)
+    if math.is_near_zero(0.0001, 0.001):
+        do print "near"
+    if math.is_near_zero(0.1, 0.001):
+        do print "bad near"
+    else:
+        do print "not near"
+
+    do print sys.bytes_to_gb(1073741824)
+    if sys.is_even(4):
+        do print "even"
+    if sys.is_even(5):
+        do print "bad even"
+    else:
+        do print "not even"
+    if sys.is_odd(5):
+        do print "odd"
+
+    do print vfx.remap(5.0, 0.0, 10.0, 100.0, 200.0)
+    do print game.progress(3.0, 4.0)
+    do print game.progress(1.0, 0.0)
+
+    do print nano.charge_from_cv(2.0, 3.0)
+    do print nano.conductance(2.0)
+    do print nano.conductance(0.0)
+
+    if security.is_printable_ascii(65):
+        do print "printable"
+    if security.is_printable_ascii(10):
+        do print "bad printable"
+    else:
+        do print "not printable"

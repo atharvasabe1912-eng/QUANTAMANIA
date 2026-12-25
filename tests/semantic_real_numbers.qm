@@ -1,0 +1,63 @@
+# v0.24 regression: real (floating-point) scalar type
+aim to main:
+    set valid_source = "function half(x: real) -> real:\n    return x / 2.0\naim to main:\n    set value = half(7.0)\n    do print value"
+    set valid_lexer = QuantamaniaLexer(valid_source)
+    set valid_parser = QuantamaniaParser(valid_lexer.scan())
+    set valid_tree = valid_parser.parse()
+    set valid_semantic = QuantamaniaSemantic(valid_tree)
+    if len(valid_parser.errors) == 0 and valid_semantic.verify():
+        do print "PASS real parameter and return types accepted"
+    else:
+        do print "FAIL real parameter and return types accepted"
+        for error in valid_parser.errors:
+            do print error
+        for error in valid_semantic.errors:
+            do print error
+
+    set narrow_source = "function narrow() -> number:\n    return 1.5\naim to main:\n    do print 1"
+    set narrow_lexer = QuantamaniaLexer(narrow_source)
+    set narrow_parser = QuantamaniaParser(narrow_lexer.scan())
+    set narrow_tree = narrow_parser.parse()
+    set narrow_semantic = QuantamaniaSemantic(narrow_tree)
+    if len(narrow_parser.errors) == 0 and narrow_semantic.verify() == false and len(narrow_semantic.errors) > 0:
+        do print "PASS real return rejected by integer-typed function"
+    else:
+        do print "FAIL real return rejected by integer-typed function"
+        for error in narrow_semantic.errors:
+            do print error
+
+    set widen_source = "function widen() -> real:\n    return 2\naim to main:\n    do print widen()"
+    set widen_lexer = QuantamaniaLexer(widen_source)
+    set widen_parser = QuantamaniaParser(widen_lexer.scan())
+    set widen_tree = widen_parser.parse()
+    set widen_semantic = QuantamaniaSemantic(widen_tree)
+    if len(widen_parser.errors) == 0 and widen_semantic.verify():
+        do print "PASS integer literal widens to real return"
+    else:
+        do print "FAIL integer literal widens to real return"
+        for error in widen_semantic.errors:
+            do print error
+
+    set mixed_source = "aim to main:\n    set x = 1.5 + 2\n    do print x"
+    set mixed_lexer = QuantamaniaLexer(mixed_source)
+    set mixed_parser = QuantamaniaParser(mixed_lexer.scan())
+    set mixed_tree = mixed_parser.parse()
+    set mixed_semantic = QuantamaniaSemantic(mixed_tree)
+    if len(mixed_parser.errors) == 0 and mixed_semantic.verify():
+        do print "PASS mixed real and integer arithmetic"
+    else:
+        do print "FAIL mixed real and integer arithmetic"
+        for error in mixed_semantic.errors:
+            do print error
+
+    set arg_source = "function take(x: number):\n    return x\naim to main:\n    take(1.5)"
+    set arg_lexer = QuantamaniaLexer(arg_source)
+    set arg_parser = QuantamaniaParser(arg_lexer.scan())
+    set arg_tree = arg_parser.parse()
+    set arg_semantic = QuantamaniaSemantic(arg_tree)
+    if len(arg_parser.errors) == 0 and arg_semantic.verify() == false and len(arg_semantic.errors) > 0:
+        do print "PASS real argument rejected by integer parameter"
+    else:
+        do print "FAIL real argument rejected by integer parameter"
+        for error in arg_semantic.errors:
+            do print error

@@ -1,0 +1,10 @@
+# v0.41 regression: native collection helpers over dense numeric containers
+aim to main:
+    set values = vector([3.0, 1.0, 4.0])
+    set grid = matrix([[1.0, 2.0], [3.0, 4.0]])
+    do print collections.count(values)
+    do print collections.sum(values)
+    do print collections.max(values)
+    do print collections.min(values)
+    do print collections.row_sum(values)
+    do print collections.trace(grid)

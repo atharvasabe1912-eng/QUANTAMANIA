@@ -1,0 +1,147 @@
+# Quantamania Lexer — real character scanner
+class Token:
+    init(kind, value, line, column):
+        set this.kind = kind
+        set this.value = value
+        set this.line = line
+        set this.column = column
+
+class QuantamaniaLexer:
+    init(source):
+        set this.source = source
+        set this.position = 0
+        set this.line = 1
+        set this.column = 1
+        set this.token_line = 1
+        set this.token_column = 1
+        set this.tokens = []
+
+    method current():
+        if this.position >= len(this.source):
+            return ""
+        return this.source[this.position]
+
+    method peek():
+        if this.position + 1 >= len(this.source):
+            return ""
+        return this.source[this.position + 1]
+
+    method peek2():
+        if this.position + 2 >= len(this.source):
+            return ""
+        return this.source[this.position + 2]
+
+    method advance():
+        set ch = this.current()
+        set this.position = this.position + 1
+        if ch == "\n":
+            set this.line = this.line + 1
+            set this.column = 1
+        else:
+            set this.column = this.column + 1
+        return ch
+
+    method add(kind, value):
+        this.tokens.append(Token(kind, value, this.token_line, this.token_column))
+
+    method scan():
+        while this.current() != "":
+            set ch = this.current()
+            if ch == " " or ch == "\t" or ch == "\r":
+                this.advance()
+            else:
+                if ch == "#":
+                    while this.current() != "" and this.current() != "\n":
+                        this.advance()
+                else:
+                    if ch == "/" and this.peek() == "/":
+                        this.advance()
+                        this.advance()
+                        while this.current() != "" and this.current() != "\n":
+                            this.advance()
+                    else:
+                        set this.token_line = this.line
+                        set this.token_column = this.column
+                        if ch == "\n":
+                            this.add("NEWLINE", "\n")
+                            this.advance()
+                        else:
+                            if ch.isdigit():
+                                set start = this.position
+                                while this.current().isdigit():
+                                    this.advance()
+                                if this.current() == "." and this.peek().isdigit():
+                                    this.advance()
+                                    while this.current().isdigit():
+                                        this.advance()
+                                this.add("NUMBER", this.source[start:this.position])
+                            else:
+                                if ch.isalpha() or ch == "_":
+                                    set start = this.position
+                                    while this.current().isalnum() or this.current() == "_":
+                                        this.advance()
+                                    set word = this.source[start:this.position]
+                                    if word == "and" or word == "or" or word == "xor":
+                                        this.add("OPERATOR", word)
+                                    else:
+                                        if word == "bxor":
+                                            if this.current() == "=":
+                                                this.advance()
+                                                this.add("OPERATOR", "bxor=")
+                                            else:
+                                                this.add("OPERATOR", word)
+                                        else:
+                                            if word == "set" or word == "do" or word == "print" or word == "aim" or word == "to" or word == "main" or word == "if" or word == "elif" or word == "else" or word == "for" or word == "in" or word == "while" or word == "repeat" or word == "function" or word == "ffi" or word == "import" or word == "external" or word == "return" or word == "class" or word == "extends" or word == "implements" or word == "interface" or word == "namespace" or word == "try" or word == "catch" or word == "throw" or word == "assert" or word == "break" or word == "continue" or word == "true" or word == "false":
+                                                this.add("KEYWORD", word)
+                                            else:
+                                                this.add("IDENTIFIER", word)
+                                else:
+                                    if ch == "\"":
+                                        this.advance()
+                                        set value = ""
+                                        while this.current() != "" and this.current() != "\"":
+                                            if this.current() == "\\":
+                                                this.advance()
+                                                set escaped = this.advance()
+                                                if escaped == "n":
+                                                    set value = value + "\n"
+                                                else:
+                                                    set value = value + escaped
+                                            else:
+                                                set value = value + this.advance()
+                                        if this.current() == "\"":
+                                            this.advance()
+                                            this.add("STRING", value)
+                                        else:
+                                            this.add("ERROR", "Unterminated string")
+                                    else:
+                                        set triple = ch + this.peek() + this.peek2()
+                                        if triple == "<<=" or triple == ">>=":
+                                            this.advance()
+                                            this.advance()
+                                            this.advance()
+                                            this.add("OPERATOR", triple)
+                                        else:
+                                            set pair = ch + this.peek()
+                                            if pair == "==" or pair == "!=" or pair == "<=" or pair == ">=" or pair == "+=" or pair == "-=" or pair == "*=" or pair == "/=" or pair == "%=" or pair == "&=" or pair == "|=" or pair == "<<" or pair == ">>":
+                                                this.advance()
+                                                this.advance()
+                                                this.add("OPERATOR", pair)
+                                            else:
+                                                if pair == "->":
+                                                    this.advance()
+                                                    this.advance()
+                                                    this.add("PUNCTUATION", pair)
+                                                else:
+                                                    if ch == "+" or ch == "-" or ch == "*" or ch == "/" or ch == "%" or ch == "=" or ch == "<" or ch == ">" or ch == "^" or ch == "&" or ch == "|" or ch == "~":
+                                                        this.add("OPERATOR", this.advance())
+                                                    else:
+                                                        if ch == "(" or ch == ")" or ch == "[" or ch == "]" or ch == ":" or ch == "," or ch == ".":
+                                                            this.add("PUNCTUATION", this.advance())
+                                                        else:
+                                                            this.add("ERROR", "Unexpected character: " + ch)
+                                                            this.advance()
+        set this.token_line = this.line
+        set this.token_column = this.column
+        this.add("EOF", "")
+        return this.tokens

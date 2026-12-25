@@ -1,0 +1,27 @@
+# v0.60 regression: additional cross-domain helpers (native)
+aim to main:
+    do print math.smoothstep01(0.5)
+    do print math.step01(0.5, 0.2)
+    do print math.step01(0.5, 0.7)
+
+    do print sys.saturating_sub(5, 3)
+    do print sys.saturating_sub(3, 5)
+
+    do print collections.clamp_value(5.0, 0.0, 10.0)
+
+    do print nano.pressure_fa(10.0, 2.0)
+    do print nano.acceleration_fm(10.0, 2.0)
+
+    if security.is_ascii_alnum(65):
+        do print "alnum"
+    if security.is_ascii_alnum(36):
+        do print "bad alnum"
+    else:
+        do print "not alnum"
+
+    do print hdl.increment_mod(1, 3)
+    do print hdl.increment_mod(2, 3)
+
+    do print embedded.timer_prescaler(1000, 100)
+
+    do print vfx.mix_clamped(0.0, 10.0, 1.5)

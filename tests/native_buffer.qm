@@ -1,0 +1,7 @@
+# v0.35 regression: native safe byte buffers
+aim to main:
+    set b = buffer([1, 2, 255])
+    b[1] = 200
+    do print b[1]
+    do print b[-1]
+    do print len(b)

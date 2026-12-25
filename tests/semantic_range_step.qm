@@ -1,0 +1,22 @@
+# v0.100 semantic regression: range step validation
+set zero_source = "aim to main:\n    for i in 1 to 5 step 0:\n        do print i"
+set text_source = "aim to main:\n    for i in 1 to 5 step \"x\":\n        do print i"
+
+aim to main:
+    set zero_lexer = QuantamaniaLexer(zero_source)
+    set zero_parser = QuantamaniaParser(zero_lexer.scan())
+    set zero_tree = zero_parser.parse()
+    set zero_semantic = QuantamaniaSemantic(zero_tree)
+    if len(zero_parser.errors) == 0 and zero_semantic.verify() == false and len(zero_semantic.errors) > 0:
+        do print "PASS zero range step rejected"
+    else:
+        do print "FAIL zero range step rejected"
+
+    set text_lexer = QuantamaniaLexer(text_source)
+    set text_parser = QuantamaniaParser(text_lexer.scan())
+    set text_tree = text_parser.parse()
+    set text_semantic = QuantamaniaSemantic(text_tree)
+    if len(text_parser.errors) == 0 and text_semantic.verify() == false and len(text_semantic.errors) > 0:
+        do print "PASS non-numeric range step rejected"
+    else:
+        do print "FAIL non-numeric range step rejected"

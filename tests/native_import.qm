@@ -1,0 +1,5 @@
+# v0.34 regression: textual source import
+import "tests/import_lib.qm"
+
+aim to main:
+    do print imported.triple(14)

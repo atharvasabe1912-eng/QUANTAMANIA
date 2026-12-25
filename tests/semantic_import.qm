@@ -1,0 +1,25 @@
+# v0.34 semantic regression: import declarations
+
+aim to main:
+    set valid_source = "import \"tests/import_lib.qm\"\naim to main:\n    do print 1"
+    set valid_lexer = QuantamaniaLexer(valid_source)
+    set valid_parser = QuantamaniaParser(valid_lexer.scan())
+    set valid_tree = valid_parser.parse()
+    set valid_semantic = QuantamaniaSemantic(valid_tree)
+    if len(valid_parser.errors) == 0 and valid_semantic.verify():
+        do print "PASS import declarations accepted"
+    else:
+        do print "FAIL import declarations accepted"
+        for error in valid_parser.errors:
+            do print error
+        for error in valid_semantic.errors:
+            do print error
+
+    set invalid_source = "import 42\naim to main:\n    do print 1"
+    set invalid_lexer = QuantamaniaLexer(invalid_source)
+    set invalid_parser = QuantamaniaParser(invalid_lexer.scan())
+    set invalid_tree = invalid_parser.parse()
+    if len(invalid_parser.errors) > 0:
+        do print "PASS invalid import path rejected"
+    else:
+        do print "FAIL invalid import path rejected"

@@ -1,0 +1,120 @@
+# VM regression tests for byte buffer parity (v0.44)
+aim to main:
+    # Basic construction, indexing, assignment, len, negative index
+    set source = "aim to main:\n    set b = buffer([1, 2, 255])\n    b[1] = 200\n    do print b[1]\n    do print b[-1]\n    do print len(b)"
+    set source_lexer = QuantamaniaLexer(source)
+    set source_parser = QuantamaniaParser(source_lexer.scan())
+    set source_ast = source_parser.parse()
+    set source_semantic = QuantamaniaSemantic(source_ast)
+    set source_valid = source_semantic.verify()
+    set qir = QuantamaniaQIRLowerer()
+    set ir = qir.lower(source_ast)
+    set optimizer = QuantamaniaQIROptimizer()
+    set optimized = optimizer.optimize(ir)
+    set generator = QuantamaniaQIRBytecodeGenerator()
+    set code = generator.generate(optimized)
+    set machine = QuantamaniaVM(code)
+    if source_valid and len(source_parser.errors) == 0 and len(source_semantic.errors) == 0 and len(generator.errors) == 0 and machine.execute() == 0:
+        do print "PASS VM buffer construction, indexing, assignment and len"
+    else:
+        do print "FAIL VM buffer construction, indexing, assignment and len"
+        for error in source_parser.errors:
+            do print error
+        for error in source_semantic.errors:
+            do print error
+        for error in generator.errors:
+            do print error
+        for error in machine.errors:
+            do print error
+
+    # Buffer iteration and builtins
+    set ops_source = "aim to main:\n    set a = buffer([1, 2, 255])\n    set b = buffer([3, 4, 255])\n    set total = 0\n    for byte in a:\n        total = total + byte\n    set c = buffer_xor(a, b)\n    set appended = buffer_append(a, 7)\n    set sliced = buffer_slice(appended, 1, 3)\n    do print c[0]\n    do print c[1]\n    do print c[2]\n    do print len(appended)\n    do print appended[-1]\n    do print len(sliced)\n    do print sliced[0]\n    do print sliced[1]\n    do print buffer_equal(c, b)\n    do print buffer_equal(c, c)\n    do print total"
+    set ops_lexer = QuantamaniaLexer(ops_source)
+    set ops_parser = QuantamaniaParser(ops_lexer.scan())
+    set ops_ast = ops_parser.parse()
+    set ops_semantic = QuantamaniaSemantic(ops_ast)
+    set ops_valid = ops_semantic.verify()
+    set ops_qir = QuantamaniaQIRLowerer()
+    set ops_ir = ops_qir.lower(ops_ast)
+    set ops_optimizer = QuantamaniaQIROptimizer()
+    set ops_optimized = ops_optimizer.optimize(ops_ir)
+    set ops_generator = QuantamaniaQIRBytecodeGenerator()
+    set ops_code = ops_generator.generate(ops_optimized)
+    set ops_machine = QuantamaniaVM(ops_code)
+    if ops_valid and len(ops_parser.errors) == 0 and len(ops_generator.errors) == 0 and ops_machine.execute() == 0 and ops_machine.memory["total"] == 258:
+        do print "PASS VM buffer iteration and builtin operations"
+    else:
+        do print "FAIL VM buffer iteration and builtin operations"
+        for error in ops_parser.errors:
+            do print error
+        for error in ops_semantic.errors:
+            do print error
+        for error in ops_generator.errors:
+            do print error
+        for error in ops_machine.errors:
+            do print error
+
+    # Runtime bounds diagnostic
+    set bounds_source = "aim to main:\n    set b = buffer([1, 2])\n    do print b[5]"
+    set bounds_lexer = QuantamaniaLexer(bounds_source)
+    set bounds_parser = QuantamaniaParser(bounds_lexer.scan())
+    set bounds_ast = bounds_parser.parse()
+    set bounds_semantic = QuantamaniaSemantic(bounds_ast)
+    set bounds_valid = bounds_semantic.verify()
+    set bounds_qir = QuantamaniaQIRLowerer()
+    set bounds_ir = bounds_qir.lower(bounds_ast)
+    set bounds_optimizer = QuantamaniaQIROptimizer()
+    set bounds_optimized = bounds_optimizer.optimize(bounds_ir)
+    set bounds_generator = QuantamaniaQIRBytecodeGenerator()
+    set bounds_code = bounds_generator.generate(bounds_optimized)
+    set bounds_machine = QuantamaniaVM(bounds_code)
+    if bounds_valid and len(bounds_generator.errors) == 0 and bounds_machine.execute() == 1 and len(bounds_machine.errors) > 0:
+        do print "PASS VM buffer runtime bounds diagnostic"
+    else:
+        do print "FAIL VM buffer runtime bounds diagnostic"
+        for error in bounds_machine.errors:
+            do print error
+
+    # Runtime byte-range diagnostic on write
+    set range_source = "aim to main:\n    set b = buffer([1, 2])\n    b[0] = 300"
+    set range_lexer = QuantamaniaLexer(range_source)
+    set range_parser = QuantamaniaParser(range_lexer.scan())
+    set range_ast = range_parser.parse()
+    set range_semantic = QuantamaniaSemantic(range_ast)
+    set range_valid = range_semantic.verify()
+    set range_qir = QuantamaniaQIRLowerer()
+    set range_ir = range_qir.lower(range_ast)
+    set range_optimizer = QuantamaniaQIROptimizer()
+    set range_optimized = range_optimizer.optimize(range_ir)
+    set range_generator = QuantamaniaQIRBytecodeGenerator()
+    set range_code = range_generator.generate(range_optimized)
+    set range_machine = QuantamaniaVM(range_code)
+    # Semantic should reject literal 300; if not, runtime must catch
+    if range_valid == false:
+        do print "PASS VM buffer byte-range write rejected"
+    else:
+        if range_machine.execute() == 1 and len(range_machine.errors) > 0:
+            do print "PASS VM buffer byte-range write rejected"
+        else:
+            do print "FAIL VM buffer byte-range write rejected"
+
+    # buffer_xor size mismatch runtime diagnostic
+    set xor_source = "aim to main:\n    set a = buffer([1, 2])\n    set b = buffer([1])\n    do print buffer_xor(a, b)"
+    set xor_lexer = QuantamaniaLexer(xor_source)
+    set xor_parser = QuantamaniaParser(xor_lexer.scan())
+    set xor_ast = xor_parser.parse()
+    set xor_semantic = QuantamaniaSemantic(xor_ast)
+    set xor_valid = xor_semantic.verify()
+    set xor_qir = QuantamaniaQIRLowerer()
+    set xor_ir = xor_qir.lower(xor_ast)
+    set xor_optimizer = QuantamaniaQIROptimizer()
+    set xor_optimized = xor_optimizer.optimize(xor_ir)
+    set xor_generator = QuantamaniaQIRBytecodeGenerator()
+    set xor_code = xor_generator.generate(xor_optimized)
+    set xor_machine = QuantamaniaVM(xor_code)
+    if xor_valid and len(xor_generator.errors) == 0 and xor_machine.execute() == 1 and len(xor_machine.errors) > 0:
+        do print "PASS VM buffer_xor size mismatch diagnostic"
+    else:
+        do print "FAIL VM buffer_xor size mismatch diagnostic"
+        for error in xor_machine.errors:
+            do print error

@@ -1,0 +1,31 @@
+# v0.77 smoke regression: break and continue in loops
+aim to main:
+    set i = 0
+    while i < 10:
+        set i = i + 1
+        if i == 3:
+            continue
+        if i == 6:
+            break
+        do print i
+    do print "done"
+
+    set items = [1, 2, 3, 4, 5]
+    set total = 0
+    for x in items:
+        if x == 2:
+            continue
+        if x == 5:
+            break
+        set total = total + x
+    do print total
+
+    set r = 0
+    repeat 6 times:
+        set r = r + 1
+        if r == 2:
+            continue
+        if r == 5:
+            break
+        do print r
+    do print "end"

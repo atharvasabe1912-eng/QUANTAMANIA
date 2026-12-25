@@ -1,0 +1,31 @@
+# v0.57 smoke regression: additional cross-domain scalar helpers
+aim to main:
+    do print math.square_diff(5.0, 2.0)
+    do print math.wrap01(1.25)
+    do print math.wrap01(-0.25)
+
+    do print sys.gb_to_bytes(1.0)
+
+    do print game.clamp_health(12.0, 10.0)
+    do print game.clamp_health(-1.0, 10.0)
+
+    do print nano.momentum(2.0, 3.0)
+    do print nano.potential_energy_mgh(2.0, 10.0, 3.0)
+
+    if security.is_ascii_lower(97):
+        do print "lower"
+    if security.is_ascii_lower(65):
+        do print "bad lower"
+    else:
+        do print "not lower"
+    if security.is_ascii_space(32):
+        do print "space"
+    if security.is_ascii_space(65):
+        do print "bad space"
+    else:
+        do print "not space"
+
+    do print hdl.compare_lte(2, 2)
+    do print hdl.compare_lte(3, 2)
+    do print hdl.compare_gte(3, 2)
+    do print hdl.compare_gte(2, 3)

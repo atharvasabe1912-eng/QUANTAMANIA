@@ -1,0 +1,26 @@
+# Nested lexical scopes for semantic analysis
+class SymbolTable:
+    init():
+        set this.scopes = [{}]
+
+    method push_scope():
+        this.scopes.append({})
+
+    method pop_scope():
+        if len(this.scopes) > 1:
+            this.scopes.pop()
+
+    method define(name, value_type):
+        set scope = this.scopes[len(this.scopes) - 1]
+        if name in scope:
+            return false
+        scope[name] = value_type
+        return true
+
+    method lookup(name):
+        set i = len(this.scopes) - 1
+        while i >= 0:
+            if name in this.scopes[i]:
+                return this.scopes[i][name]
+            set i = i - 1
+        return "UNDEFINED"

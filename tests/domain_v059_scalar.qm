@@ -1,0 +1,32 @@
+# v0.59 smoke regression: additional cross-domain scalar helpers
+aim to main:
+    do print math.deadzone(0.1, 0.5)
+    do print math.deadzone(1.0, 0.5)
+    do print math.lerp_unclamped(0.0, 10.0, 1.5)
+
+    do print sys.min_number(3, 5)
+    do print sys.max_number(3, 5)
+
+    do print nano.work_fd(2.0, 3.0)
+    do print nano.power_iv(2.0, 3.0)
+
+    if security.is_ascii_control(10):
+        do print "control"
+    if security.is_ascii_control(65):
+        do print "bad control"
+    else:
+        do print "not control"
+    do print security.to_upper_ascii(97)
+    do print security.to_upper_ascii(65)
+
+    do print hdl.compare_ne(1, 2)
+    do print hdl.compare_ne(2, 2)
+
+    do print embedded.adc_voltage(512, 1024, 3.3)
+
+    if game.is_critical(0.9, 0.8):
+        do print "crit"
+    if game.is_critical(0.5, 0.8):
+        do print "bad crit"
+    else:
+        do print "no crit"

@@ -1,0 +1,26 @@
+# v0.38 semantic regression: vector and matrix iteration
+
+aim to main:
+    set valid_source = "aim to main:\n    set values = vector([1.0, 2.0])\n    set total = 0.0\n    for item in values:\n        total = total + item\n    set grid = matrix([[1.0, 2.0], [3.0, 4.0]])\n    for row in grid:\n        set row_total = 0.0\n        for cell in row:\n            row_total = row_total + cell\n        do print row_total"
+    set valid_lexer = QuantamaniaLexer(valid_source)
+    set valid_parser = QuantamaniaParser(valid_lexer.scan())
+    set valid_tree = valid_parser.parse()
+    set valid_semantic = QuantamaniaSemantic(valid_tree)
+    if len(valid_parser.errors) == 0 and valid_semantic.verify():
+        do print "PASS vector and matrix iteration accepted"
+    else:
+        do print "FAIL vector and matrix iteration accepted"
+        for error in valid_parser.errors:
+            do print error
+        for error in valid_semantic.errors:
+            do print error
+
+    set scalar_source = "aim to main:\n    set bad = 3.0\n    for item in bad:\n        do print item"
+    set scalar_lexer = QuantamaniaLexer(scalar_source)
+    set scalar_parser = QuantamaniaParser(scalar_lexer.scan())
+    set scalar_tree = scalar_parser.parse()
+    set scalar_semantic = QuantamaniaSemantic(scalar_tree)
+    if len(scalar_parser.errors) == 0 and scalar_semantic.verify() == false and len(scalar_semantic.errors) > 0:
+        do print "PASS scalar iteration rejected"
+    else:
+        do print "FAIL scalar iteration rejected"

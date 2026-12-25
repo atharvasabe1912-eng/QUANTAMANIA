@@ -1,0 +1,34 @@
+# v0.58 regression: additional cross-domain helpers (native)
+aim to main:
+    do print math.fma(2.0, 3.0, 4.0)
+    do print math.inv_lerp_clamped(0.0, 10.0, 5.0)
+    do print math.inv_lerp_clamped(0.0, 10.0, 15.0)
+    do print math.inv_lerp_clamped(0.0, 10.0, -1.0)
+
+    do print sys.clamp_number(5, 0, 10)
+    do print sys.clamp_number(-1, 0, 10)
+    do print sys.clamp_number(11, 0, 10)
+
+    do print collections.sum_abs(vector([1.0, -2.0, 3.0]))
+    do print collections.mean_abs(vector([1.0, -2.0, 3.0]))
+
+    do print game.reset_cooldown()
+
+    do print nano.resistance_from_vi(10.0, 2.0)
+    do print nano.voltage_divider(10.0, 1.0, 1.0)
+
+    if security.is_ascii_hex(65):
+        do print "hex"
+    if security.is_ascii_hex(102):
+        do print "hex2"
+    if security.is_ascii_hex(71):
+        do print "bad hex"
+    else:
+        do print "not hex"
+
+    do print hdl.half_sub_diff(1, 0)
+    do print hdl.half_sub_diff(1, 1)
+    do print hdl.half_sub_borrow(0, 1)
+    do print hdl.half_sub_borrow(1, 0)
+
+    do print vfx.invert01(0.25)

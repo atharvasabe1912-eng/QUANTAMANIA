@@ -1,0 +1,27 @@
+# v0.41 semantic regression: collection helper namespace
+set library_source = read_text("stdlib/collections.qm")
+
+aim to main:
+    set valid_source = library_source + "\naim to main:\n    set values = vector([3.0, 1.0, 4.0])\n    set grid = matrix([[1.0, 2.0], [3.0, 4.0]])\n    do print collections.count(values)\n    do print collections.sum(values)\n    do print collections.max(values)\n    do print collections.min(values)\n    do print collections.trace(grid)"
+    set valid_lexer = QuantamaniaLexer(valid_source)
+    set valid_parser = QuantamaniaParser(valid_lexer.scan())
+    set valid_tree = valid_parser.parse()
+    set valid_semantic = QuantamaniaSemantic(valid_tree)
+    if len(valid_parser.errors) == 0 and valid_semantic.verify():
+        do print "PASS collection calls accepted"
+    else:
+        do print "FAIL collection calls accepted"
+        for error in valid_parser.errors:
+            do print error
+        for error in valid_semantic.errors:
+            do print error
+
+    set type_source = library_source + "\naim to main:\n    set grid = matrix([[1.0]])\n    do print collections.sum(grid)"
+    set type_lexer = QuantamaniaLexer(type_source)
+    set type_parser = QuantamaniaParser(type_lexer.scan())
+    set type_tree = type_parser.parse()
+    set type_semantic = QuantamaniaSemantic(type_tree)
+    if len(type_parser.errors) == 0 and type_semantic.verify() == false and len(type_semantic.errors) > 0:
+        do print "PASS collection argument type rejected"
+    else:
+        do print "FAIL collection argument type rejected"

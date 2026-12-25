@@ -1,0 +1,34 @@
+# v0.68 regression: additional cross-domain helpers (native)
+aim to main:
+    do print math.saturate01(1.5)
+    do print math.saturate01(-0.5)
+
+    do print sys.abs_int(-7)
+
+    if collections.has_zero(vector([1.0, 0.0, 2.0])):
+        do print "has zero"
+    if collections.has_zero(vector([1.0, 2.0])):
+        do print "bad zero"
+    else:
+        do print "no zero"
+
+    do print nano.power_watts(12.0, 2.0)
+
+    if security.is_ascii_separator(47):
+        do print "sep"
+    if security.is_ascii_separator(65):
+        do print "bad sep"
+    else:
+        do print "not sep"
+
+    do print hdl.toggle_bit(0)
+    do print hdl.toggle_bit(1)
+
+    do print embedded.rpm_from_hz(60.0, 2)
+
+    if game.cooldown_ready(5.0, 3.0):
+        do print "ready"
+    if game.cooldown_ready(1.0, 3.0):
+        do print "bad ready"
+    else:
+        do print "not ready"

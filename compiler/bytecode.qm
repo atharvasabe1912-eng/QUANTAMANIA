@@ -1,0 +1,648 @@
+# Bytecode opcode registry for the Phase 1 virtual machine
+class Opcodes:
+    init():
+        set this.LOAD_CONST = "LOAD_CONST"
+        set this.LOAD_NAME = "LOAD_NAME"
+        set this.STORE = "STORE"
+        set this.BUILD_ARRAY = "BUILD_ARRAY"
+        set this.BUILD_BUFFER = "BUILD_BUFFER"
+        set this.BUILD_VECTOR = "BUILD_VECTOR"
+        set this.BUILD_MATRIX = "BUILD_MATRIX"
+        set this.VEC_FROM_ARRAY = "VEC_FROM_ARRAY"
+        set this.MAT_FROM_ARRAY = "MAT_FROM_ARRAY"
+        set this.ARRAY_GET = "ARRAY_GET"
+        set this.ARRAY_SET = "ARRAY_SET"
+        set this.ARRAY_LEN = "ARRAY_LEN"
+        set this.BUFFER_APPEND = "BUFFER_APPEND"
+        set this.BUFFER_SLICE = "BUFFER_SLICE"
+        set this.BUFFER_XOR = "BUFFER_XOR"
+        set this.BUFFER_EQUAL = "BUFFER_EQUAL"
+        set this.ITER_INIT = "ITER_INIT"
+        set this.ITER_NEXT = "ITER_NEXT"
+        set this.REPEAT_INIT = "REPEAT_INIT"
+        set this.REPEAT_NEXT = "REPEAT_NEXT"
+        set this.ADD = "ADD"
+        set this.SUB = "SUB"
+        set this.MUL = "MUL"
+        set this.DIV = "DIV"
+        set this.MOD = "MOD"
+        set this.POW = "POW"
+        set this.NEGATE = "NEGATE"
+        set this.NOT = "NOT"
+        set this.AND = "AND"
+        set this.OR = "OR"
+        set this.BIT_AND = "BIT_AND"
+        set this.BIT_OR = "BIT_OR"
+        set this.BIT_XOR = "BIT_XOR"
+        set this.SHIFT_LEFT = "SHIFT_LEFT"
+        set this.SHIFT_RIGHT = "SHIFT_RIGHT"
+        set this.BIT_NOT = "BIT_NOT"
+        set this.CONTAINS = "CONTAINS"
+        set this.XOR_BOOL = "XOR_BOOL"
+        set this.EQ = "EQ"
+        set this.NE = "NE"
+        set this.LT = "LT"
+        set this.GT = "GT"
+        set this.LE = "LE"
+        set this.GE = "GE"
+        set this.JUMP = "JUMP"
+        set this.JUMP_IF_FALSE = "JUMP_IF_FALSE"
+        set this.SETUP_TRY = "SETUP_TRY"
+        set this.POP_TRY = "POP_TRY"
+        set this.THROW = "THROW"
+        set this.CALL = "CALL"
+        set this.RETURN = "RETURN"
+        set this.POP = "POP"
+        set this.PRINT = "PRINT"
+        set this.HALT = "HALT"
+
+
+# Structural bytecode verifier. This pass validates opcodes, operand shapes,
+# branch destinations and linked function entry points before VM execution.
+class QuantamaniaBytecodeVerifier:
+    init():
+        set this.errors = []
+
+    method known_opcode(op):
+        return op == "LOAD_CONST" or op == "LOAD_NAME" or op == "STORE" or op == "BUILD_ARRAY" or op == "BUILD_BUFFER" or op == "BUILD_VECTOR" or op == "BUILD_MATRIX" or op == "VEC_FROM_ARRAY" or op == "MAT_FROM_ARRAY" or op == "ARRAY_GET" or op == "ARRAY_SET" or op == "ARRAY_LEN" or op == "BUFFER_APPEND" or op == "BUFFER_SLICE" or op == "BUFFER_XOR" or op == "BUFFER_EQUAL" or op == "ITER_INIT" or op == "ITER_NEXT" or op == "REPEAT_INIT" or op == "REPEAT_NEXT" or op == "ADD" or op == "SUB" or op == "MUL" or op == "DIV" or op == "MOD" or op == "POW" or op == "NEGATE" or op == "NOT" or op == "AND" or op == "OR" or op == "BIT_AND" or op == "BIT_OR" or op == "BIT_XOR" or op == "SHIFT_LEFT" or op == "SHIFT_RIGHT" or op == "BIT_NOT" or op == "CONTAINS" or op == "XOR_BOOL" or op == "EQ" or op == "NE" or op == "LT" or op == "GT" or op == "LE" or op == "GE" or op == "JUMP" or op == "JUMP_IF_FALSE" or op == "SETUP_TRY" or op == "POP_TRY" or op == "THROW" or op == "CALL" or op == "RETURN" or op == "POP" or op == "PRINT" or op == "HALT"
+
+    method valid_target(target, code_length):
+        return isinstance(target, int) and isinstance(target, bool) == false and target >= 0 and target < code_length
+
+    method enqueue_state(worklist, heights, target, height):
+        if target in heights:
+            if heights[target] != height:
+                this.errors.append("Inconsistent stack height at control-flow merge " + str(target))
+        else:
+            heights[target] = height
+            worklist.append([target, height])
+
+    method verify_stack_flow(code):
+        # Data-flow analysis over reachable control-flow edges. Function entry
+        # points are seeded from linked CALL operands; calls have a net effect
+        # of (one return value minus their argument count).
+        set worklist = []
+        set heights = {}
+        this.enqueue_state(worklist, heights, 0, 0)
+        for instruction in code:
+            if instruction[0] == "CALL" and isinstance(instruction[1], list) and len(instruction[1]) == 2:
+                this.enqueue_state(worklist, heights, instruction[1][0], 0)
+        set cursor = 0
+        while cursor < len(worklist):
+            set state = worklist[cursor]
+            set ip = state[0]
+            set height = state[1]
+            cursor = cursor + 1
+            set instruction = code[ip]
+            set op = instruction[0]
+            set arg = instruction[1]
+            set required = 0
+            set delta = 0
+            if op == "LOAD_CONST" or op == "LOAD_NAME":
+                delta = 1
+            if op == "STORE" or op == "ITER_INIT" or op == "REPEAT_INIT" or op == "JUMP_IF_FALSE" or op == "POP" or op == "PRINT" or op == "RETURN" or op == "THROW":
+                required = 1
+                delta = -1
+            if op == "ARRAY_LEN" or op == "NEGATE" or op == "NOT" or op == "BIT_NOT" or op == "VEC_FROM_ARRAY" or op == "MAT_FROM_ARRAY":
+                required = 1
+                delta = 0
+            if op == "BUILD_ARRAY" or op == "BUILD_BUFFER" or op == "BUILD_VECTOR" or op == "BUILD_MATRIX":
+                required = arg
+                delta = 1 - arg
+            if op == "ARRAY_GET" or op == "BUFFER_APPEND" or op == "BUFFER_XOR" or op == "BUFFER_EQUAL":
+                required = 2
+                delta = -1
+            if op == "ARRAY_SET":
+                required = 3
+                delta = -3
+            if op == "BUFFER_SLICE":
+                required = 3
+                delta = -2
+            if op == "ADD" or op == "SUB" or op == "MUL" or op == "DIV" or op == "MOD" or op == "POW" or op == "AND" or op == "OR" or op == "BIT_AND" or op == "BIT_OR" or op == "BIT_XOR" or op == "SHIFT_LEFT" or op == "SHIFT_RIGHT" or op == "CONTAINS" or op == "XOR_BOOL" or op == "EQ" or op == "NE" or op == "LT" or op == "GT" or op == "LE" or op == "GE":
+                required = 2
+                delta = -1
+            if op == "CALL":
+                required = len(arg[1])
+                delta = 1 - required
+            if height < required:
+                this.errors.append("Bytecode stack underflow is possible at instruction " + str(ip))
+            else:
+                set next_height = height + delta
+                if op == "HALT":
+                    if height != 0:
+                        this.errors.append("Non-empty operand stack at HALT instruction " + str(ip))
+                else:
+                    if op == "RETURN" or op == "THROW":
+                        # RETURN/THROW transfer control out of the current path; THROW unwinds to a handler.
+                        set nothing = 0
+                    else:
+                        if op == "JUMP":
+                            this.enqueue_state(worklist, heights, arg, next_height)
+                        else:
+                            if op == "JUMP_IF_FALSE":
+                                this.enqueue_state(worklist, heights, arg, next_height)
+                                if ip + 1 < len(code):
+                                    this.enqueue_state(worklist, heights, ip + 1, next_height)
+                                else:
+                                    this.errors.append("Control flow falls off bytecode after instruction " + str(ip))
+                            else:
+                                if op == "SETUP_TRY":
+                                    # Exception edge: catch target receives exception message on stack.
+                                    this.enqueue_state(worklist, heights, arg, height + 1)
+                                    if ip + 1 < len(code):
+                                        this.enqueue_state(worklist, heights, ip + 1, next_height)
+                                    else:
+                                        this.errors.append("Control flow falls off bytecode after instruction " + str(ip))
+                                else:
+                                    if op == "ITER_NEXT":
+                                        this.enqueue_state(worklist, heights, arg[1], height)
+                                        if ip + 1 < len(code):
+                                            this.enqueue_state(worklist, heights, ip + 1, height + 1)
+                                        else:
+                                            this.errors.append("Loop body falls off bytecode after instruction " + str(ip))
+                                    else:
+                                        if op == "REPEAT_NEXT":
+                                            this.enqueue_state(worklist, heights, arg[1], height)
+                                            if ip + 1 < len(code):
+                                                this.enqueue_state(worklist, heights, ip + 1, height)
+                                            else:
+                                                this.errors.append("Repeat body falls off bytecode after instruction " + str(ip))
+                                        else:
+                                            if op == "POP_TRY":
+                                                if ip + 1 < len(code):
+                                                    this.enqueue_state(worklist, heights, ip + 1, next_height)
+                                                else:
+                                                    this.errors.append("Control flow falls off bytecode after instruction " + str(ip))
+                                            else:
+                                                if ip + 1 < len(code):
+                                                    this.enqueue_state(worklist, heights, ip + 1, next_height)
+                                                else:
+                                                    this.errors.append("Control flow falls off bytecode after instruction " + str(ip))
+        return len(this.errors) == 0
+
+    method verify(code):
+        this.errors = []
+        if len(code) == 0:
+            this.errors.append("Bytecode is empty")
+            return false
+        set halt_count = 0
+        set index = 0
+        while index < len(code):
+            set instruction = code[index]
+            if not isinstance(instruction, list) or len(instruction) != 2:
+                this.errors.append("Malformed bytecode instruction at index " + str(index))
+            else:
+                set op = instruction[0]
+                set arg = instruction[1]
+                if this.known_opcode(op) == false:
+                    this.errors.append("Unknown bytecode opcode at index " + str(index) + ": " + str(op))
+                else:
+                    if op == "LOAD_NAME" or op == "STORE" or op == "ITER_INIT" or op == "REPEAT_INIT":
+                        if not isinstance(arg, str) or len(arg) == 0:
+                            this.errors.append("Invalid name operand at bytecode index " + str(index))
+                    if op == "BUILD_ARRAY" or op == "BUILD_BUFFER" or op == "BUILD_VECTOR" or op == "BUILD_MATRIX":
+                        if not isinstance(arg, int) or isinstance(arg, bool) or arg < 0:
+                            this.errors.append("Invalid " + op + " count at bytecode index " + str(index))
+                    if op == "JUMP" or op == "JUMP_IF_FALSE" or op == "SETUP_TRY":
+                        if this.valid_target(arg, len(code)) == false:
+                            this.errors.append("Invalid jump target at bytecode index " + str(index))
+                    if op == "ITER_NEXT" or op == "REPEAT_NEXT":
+                        if not isinstance(arg, list) or len(arg) != 2 or not isinstance(arg[0], str) or this.valid_target(arg[1], len(code)) == false:
+                            this.errors.append("Invalid loop operand at bytecode index " + str(index))
+                    if op == "CALL":
+                        if not isinstance(arg, list) or len(arg) != 2:
+                            this.errors.append("Invalid CALL operand at bytecode index " + str(index))
+                        else:
+                            if this.valid_target(arg[0], len(code)) == false or not isinstance(arg[1], list):
+                                this.errors.append("Invalid linked function target at bytecode index " + str(index))
+                            else:
+                                for parameter_name in arg[1]:
+                                    if not isinstance(parameter_name, str) or len(parameter_name) == 0:
+                                        this.errors.append("Invalid function parameter metadata at bytecode index " + str(index))
+                    if op == "HALT":
+                        halt_count = halt_count + 1
+            index = index + 1
+        if halt_count == 0:
+            this.errors.append("Bytecode has no HALT instruction")
+        if len(this.errors) == 0:
+            this.verify_stack_flow(code)
+        return len(this.errors) == 0
+
+# Verified basic-block control-flow graph for the executable bytecode stream.
+# CALL targets are recorded as separate function entries; CALL itself remains
+# a fall-through instruction in the caller's intraprocedural graph.
+class QuantamaniaBasicBlock:
+    init(block_id, start, end):
+        set this.id = block_id
+        set this.start = start
+        set this.end = end
+        set this.successors = []
+        set this.predecessors = []
+
+class QuantamaniaBytecodeCFG:
+    init():
+        set this.code = []
+        set this.blocks = []
+        set this.instruction_to_block = []
+        set this.function_entries = []
+        set this.errors = []
+        set this.entry = -1
+
+    method contains(values, value):
+        for item in values:
+            if item == value:
+                return true
+        return false
+
+    method add_edge(source, target):
+        if source < 0 or source >= len(this.blocks) or target < 0 or target >= len(this.blocks):
+            this.errors.append("CFG edge references an invalid block")
+            return false
+        if this.contains(this.blocks[source].successors, target) == false:
+            this.blocks[source].successors.append(target)
+        if this.contains(this.blocks[target].predecessors, source) == false:
+            this.blocks[target].predecessors.append(source)
+        return true
+
+    method is_terminator(op):
+        return op == "JUMP" or op == "JUMP_IF_FALSE" or op == "SETUP_TRY" or op == "ITER_NEXT" or op == "REPEAT_NEXT" or op == "RETURN" or op == "THROW" or op == "HALT"
+
+    method build(code):
+        this.code = code
+        this.blocks = []
+        this.instruction_to_block = []
+        this.function_entries = []
+        this.errors = []
+        this.entry = -1
+        if len(code) == 0:
+            this.errors.append("Cannot build CFG from empty bytecode")
+            return false
+
+        # First run the bytecode verifier so all branch and call operands are safe.
+        set verifier = QuantamaniaBytecodeVerifier()
+        if verifier.verify(code) == false:
+            for error in verifier.errors:
+                this.errors.append("CFG input rejected: " + error)
+            return false
+
+        set leaders = []
+        set i = 0
+        while i < len(code):
+            leaders.append(false)
+            i = i + 1
+        leaders[0] = true
+
+        # Every branch destination and every instruction after a terminator is
+        # a block leader. Function entries are additional independent roots.
+        set i = 0
+        while i < len(code):
+            set instruction = code[i]
+            set op = instruction[0]
+            set arg = instruction[1]
+            if op == "JUMP" or op == "JUMP_IF_FALSE" or op == "SETUP_TRY":
+                leaders[arg] = true
+            if op == "ITER_NEXT" or op == "REPEAT_NEXT":
+                leaders[arg[1]] = true
+            if op == "CALL":
+                if this.contains(this.function_entries, arg[0]) == false:
+                    this.function_entries.append(arg[0])
+                leaders[arg[0]] = true
+            if this.is_terminator(op) or op == "CALL":
+                if i + 1 < len(code):
+                    leaders[i + 1] = true
+            set i = i + 1
+
+        # Create ordered, contiguous basic blocks from the leader bitmap.
+        set i = 0
+        set current_start = -1
+        while i < len(code):
+            if leaders[i]:
+                if current_start >= 0:
+                    this.blocks.append(QuantamaniaBasicBlock(len(this.blocks), current_start, i))
+                current_start = i
+            set i = i + 1
+        if current_start >= 0:
+            this.blocks.append(QuantamaniaBasicBlock(len(this.blocks), current_start, len(code)))
+        if len(this.blocks) == 0 or this.blocks[0].start != 0:
+            this.errors.append("CFG has no entry block at instruction zero")
+            return false
+        this.entry = 0
+
+        # Build the instruction-to-block map.
+        set i = 0
+        while i < len(code):
+            this.instruction_to_block.append(-1)
+            set i = i + 1
+        for block in this.blocks:
+            set ip = block.start
+            while ip < block.end:
+                this.instruction_to_block[ip] = block.id
+                set ip = ip + 1
+
+        # Derive directed edges from each block's final instruction.
+        for block in this.blocks:
+            set last_ip = block.end - 1
+            set op = code[last_ip][0]
+            set arg = code[last_ip][1]
+            if op == "JUMP":
+                this.add_edge(block.id, this.instruction_to_block[arg])
+            else:
+                if op == "JUMP_IF_FALSE" or op == "SETUP_TRY":
+                    this.add_edge(block.id, this.instruction_to_block[arg])
+                    if block.end < len(code):
+                        this.add_edge(block.id, this.instruction_to_block[block.end])
+                else:
+                    if op == "ITER_NEXT" or op == "REPEAT_NEXT":
+                        this.add_edge(block.id, this.instruction_to_block[arg[1]])
+                        if block.end < len(code):
+                            this.add_edge(block.id, this.instruction_to_block[block.end])
+                    else:
+                        if op != "RETURN" and op != "THROW" and op != "HALT" and block.end < len(code):
+                            this.add_edge(block.id, this.instruction_to_block[block.end])
+        if len(this.errors) > 0:
+            return false
+        return this.verify()
+
+    method verify():
+        this.errors = []
+        if len(this.blocks) == 0 or this.entry != 0:
+            this.errors.append("CFG entry block is missing or invalid")
+            return false
+        set expected_start = 0
+        for block in this.blocks:
+            if block.id < 0 or block.id >= len(this.blocks) or block.start != expected_start or block.end <= block.start or block.end > len(this.code):
+                this.errors.append("CFG blocks are not a contiguous partition of bytecode")
+                return false
+            set ip = block.start
+            while ip < block.end:
+                if this.instruction_to_block[ip] != block.id:
+                    this.errors.append("CFG instruction map disagrees with block ranges")
+                    return false
+                set ip = ip + 1
+            for successor in block.successors:
+                if successor < 0 or successor >= len(this.blocks) or this.contains(this.blocks[successor].predecessors, block.id) == false:
+                    this.errors.append("CFG successor/predecessor relationship is inconsistent")
+                    return false
+            for predecessor in block.predecessors:
+                if predecessor < 0 or predecessor >= len(this.blocks) or this.contains(this.blocks[predecessor].successors, block.id) == false:
+                    this.errors.append("CFG predecessor/successor relationship is inconsistent")
+                    return false
+            set last_instruction = this.code[block.end - 1]
+            set last_op = last_instruction[0]
+            set last_arg = last_instruction[1]
+            if last_op == "JUMP":
+                if len(block.successors) != 1 or this.instruction_to_block[last_arg] != block.successors[0]:
+                    this.errors.append("CFG unconditional branch edge is incorrect")
+                    return false
+            else:
+                if last_op == "JUMP_IF_FALSE" or last_op == "SETUP_TRY" or last_op == "ITER_NEXT" or last_op == "REPEAT_NEXT":
+                    set branch_target = last_arg
+                    if last_op == "ITER_NEXT" or last_op == "REPEAT_NEXT":
+                        branch_target = last_arg[1]
+                    if this.contains(block.successors, this.instruction_to_block[branch_target]) == false:
+                        this.errors.append("CFG conditional branch edge is missing")
+                        return false
+                    if block.end < len(this.code) and this.contains(block.successors, this.instruction_to_block[block.end]) == false:
+                        this.errors.append("CFG conditional fall-through edge is missing")
+                        return false
+                else:
+                    if last_op == "RETURN" or last_op == "THROW" or last_op == "HALT":
+                        if len(block.successors) != 0:
+                            this.errors.append("CFG exit block must not have successors")
+                            return false
+                    else:
+                        if block.end < len(this.code) and (len(block.successors) != 1 or block.successors[0] != this.instruction_to_block[block.end]):
+                            this.errors.append("CFG fall-through edge is incorrect")
+                            return false
+                        if block.end == len(this.code) and len(block.successors) != 0:
+                            this.errors.append("CFG final block has an invalid successor")
+                            return false
+            set expected_start = block.end
+        if expected_start != len(this.code):
+            this.errors.append("CFG does not cover the complete bytecode stream")
+            return false
+        for function_entry in this.function_entries:
+            if function_entry < 0 or function_entry >= len(this.instruction_to_block):
+                this.errors.append("CFG function entry is outside bytecode")
+                return false
+        return true
+
+    method reachable_from(entry_block):
+        set reached = []
+        set worklist = []
+        set i = 0
+        while i < len(this.blocks):
+            reached.append(false)
+            set i = i + 1
+        if entry_block < 0 or entry_block >= len(this.blocks):
+            this.errors.append("CFG reachability entry is invalid")
+            return reached
+        reached[entry_block] = true
+        worklist.append(entry_block)
+        set cursor = 0
+        while cursor < len(worklist):
+            set current = worklist[cursor]
+            for successor in this.blocks[current].successors:
+                if reached[successor] == false:
+                    reached[successor] = true
+                    worklist.append(successor)
+            set cursor = cursor + 1
+        return reached
+
+    method compute_dominators(entry_block):
+        # Returns a block_count x block_count boolean matrix. Row b, column d
+        # is true exactly when d dominates b for the selected entry component.
+        set count = len(this.blocks)
+        set result = []
+        set reached = this.reachable_from(entry_block)
+        if entry_block < 0 or entry_block >= count:
+            return result
+        set b = 0
+        while b < count:
+            set row = []
+            set d = 0
+            while d < count:
+                if reached[b] and b != entry_block:
+                    row.append(true)
+                else:
+                    row.append(b == d)
+                set d = d + 1
+            result.append(row)
+            set b = b + 1
+        set changed = true
+        while changed:
+            changed = false
+            set b = 0
+            while b < count:
+                if reached[b] and b != entry_block:
+                    set next_row = []
+                    set d = 0
+                    while d < count:
+                        set value = true
+                        set has_predecessor = false
+                        for predecessor in this.blocks[b].predecessors:
+                            if reached[predecessor]:
+                                has_predecessor = true
+                                set value = value and result[predecessor][d]
+                        if has_predecessor == false:
+                            value = false
+                        if b == d:
+                            value = true
+                        next_row.append(value)
+                        set d = d + 1
+                    set d = 0
+                    while d < count:
+                        if next_row[d] != result[b][d]:
+                            changed = true
+                        set d = d + 1
+                    result[b] = next_row
+                set b = b + 1
+        return result
+
+    method compute_immediate_dominators(entry_block):
+        # Returns an array indexed by block ID. The selected entry and every
+        # unreachable block have parent -1.
+        set count = len(this.blocks)
+        set parents = []
+        set reached = this.reachable_from(entry_block)
+        set dominators = this.compute_dominators(entry_block)
+        set b = 0
+        while b < count:
+            parents.append(-1)
+            if reached[b] and b != entry_block:
+                set candidate = -1
+                set d = 0
+                while d < count:
+                    if d != b and dominators[b][d]:
+                        set is_immediate = true
+                        set other = 0
+                        while other < count:
+                            if other != b and other != d and dominators[b][other] and dominators[d][other]:
+                                set is_immediate = false
+                            set other = other + 1
+                        if is_immediate:
+                            candidate = d
+                    set d = d + 1
+                parents[b] = candidate
+            set b = b + 1
+        return parents
+
+    method build_dominator_tree(entry_block):
+        # Children are stored by parent block ID; -1 means no parent.
+        set parents = this.compute_immediate_dominators(entry_block)
+        set tree = []
+        set i = 0
+        while i < len(this.blocks):
+            tree.append([])
+            set i = i + 1
+        set i = 0
+        while i < len(parents):
+            if parents[i] >= 0:
+                tree[parents[i]].append(i)
+            set i = i + 1
+        return tree
+
+    method compute_dominance_frontiers(entry_block):
+        # Standard runner algorithm. The frontier of block X contains Y when
+        # X dominates a predecessor of Y but does not strictly dominate Y.
+        set count = len(this.blocks)
+        set frontiers = []
+        set reached = this.reachable_from(entry_block)
+        set parents = this.compute_immediate_dominators(entry_block)
+        set b = 0
+        while b < count:
+            frontiers.append([])
+            set b = b + 1
+        set b = 0
+        while b < count:
+            if reached[b] and len(this.blocks[b].predecessors) >= 2:
+                for predecessor in this.blocks[b].predecessors:
+                    if reached[predecessor]:
+                        set runner = predecessor
+                        while runner >= 0 and runner != parents[b]:
+                            if this.contains(frontiers[runner], b) == false:
+                                frontiers[runner].append(b)
+                            set runner = parents[runner]
+            set b = b + 1
+        return frontiers
+
+
+# SSA preparation pass: discovers variable definition sites and computes the
+# iterated-dominance-frontier blocks that require phi nodes. This deliberately
+# does not rewrite stack bytecode or claim that the program is in SSA form.
+class QuantamaniaSSAPlacement:
+    init():
+        set this.cfg = null
+        set this.entry = -1
+        set this.variables = []
+        set this.definition_sites = []
+        set this.phi_nodes = []
+        set this.errors = []
+
+    method has_name(values, name):
+        for value in values:
+            if value == name:
+                return true
+        return false
+
+    method has_site(values, name, block_id):
+        for site in values:
+            if site[0] == name and site[1] == block_id:
+                return true
+        return false
+
+    method has_phi(name, block_id):
+        return this.has_site(this.phi_nodes, name, block_id)
+
+    method build(cfg, entry_block):
+        this.cfg = cfg
+        this.entry = entry_block
+        this.variables = []
+        this.definition_sites = []
+        this.phi_nodes = []
+        this.errors = []
+        if cfg == null or cfg.verify() == false:
+            this.errors.append("SSA placement requires a verified CFG")
+            return false
+        if entry_block < 0 or entry_block >= len(cfg.blocks):
+            this.errors.append("SSA placement entry block is invalid")
+            return false
+
+        set reached = cfg.reachable_from(entry_block)
+        set block_id = 0
+        while block_id < len(cfg.blocks):
+            if reached[block_id]:
+                set ip = cfg.blocks[block_id].start
+                while ip < cfg.blocks[block_id].end:
+                    set instruction = cfg.code[ip]
+                    if instruction[0] == "STORE" and isinstance(instruction[1], str):
+                        set name = instruction[1]
+                        if this.has_name(this.variables, name) == false:
+                            this.variables.append(name)
+                        if this.has_site(this.definition_sites, name, block_id) == false:
+                            this.definition_sites.append([name, block_id])
+                    set ip = ip + 1
+            set block_id = block_id + 1
+
+        set frontiers = cfg.compute_dominance_frontiers(entry_block)
+        for name in this.variables:
+            set worklist = []
+            set queued = []
+            set placed = []
+            for site in this.definition_sites:
+                if site[0] == name:
+                    worklist.append(site[1])
+                    if this.has_name(queued, site[1]) == false:
+                        queued.append(site[1])
+            set cursor = 0
+            while cursor < len(worklist):
+                set definition_block = worklist[cursor]
+                for frontier_block in frontiers[definition_block]:
+                    if this.has_name(placed, frontier_block) == false:
+                        this.phi_nodes.append([name, frontier_block])
+                        placed.append(frontier_block)
+                        if this.has_name(queued, frontier_block) == false:
+                            worklist.append(frontier_block)
+                            queued.append(frontier_block)
+                set cursor = cursor + 1
+        return len(this.errors) == 0

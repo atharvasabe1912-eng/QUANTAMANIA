@@ -1,0 +1,26 @@
+# v0.113 native regression: compound bitwise assignments, including buffers.
+aim to main:
+    set m = 240
+    m &= 204
+    do print m
+    m |= 15
+    do print m
+    set s = 3
+    s <<= 4
+    do print s
+    s >>= 2
+    do print s
+    set xs = [1, 2, 3]
+    xs[1] &= 0
+    do print xs[1]
+    xs[1] |= 7
+    do print xs[1]
+    xs[1] <<= 3
+    do print xs[1]
+    set b = buffer([1, 2, 3])
+    b[1] |= 8
+    do print b[1]
+    b[2] <<= 2
+    do print b[2]
+    b[0] &= 0
+    do print b[0]

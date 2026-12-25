@@ -1,0 +1,14 @@
+# Regression input for the native backend return-type fix.
+function announce(message: text) -> null:
+    do print message
+    return
+
+function make_pair(start: number) -> array:
+    set values = [40, 41]
+    return values
+
+aim to main:
+    announce("void-ok")
+    set pair = make_pair(40)
+    do print pair[0]
+    do print pair[1]

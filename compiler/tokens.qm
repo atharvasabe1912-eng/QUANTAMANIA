@@ -1,0 +1,12 @@
+# Token category names used by the frontend
+class TokenKinds:
+    init():
+        set this.IDENTIFIER = "IDENTIFIER"
+        set this.NUMBER = "NUMBER"
+        set this.STRING = "STRING"
+        set this.KEYWORD = "KEYWORD"
+        set this.OPERATOR = "OPERATOR"
+        set this.PUNCTUATION = "PUNCTUATION"
+        set this.NEWLINE = "NEWLINE"
+        set this.EOF = "EOF"
+        set this.ERROR = "ERROR"

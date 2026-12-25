@@ -1,0 +1,50 @@
+aim to main:
+    set valid_source = "function add(a: number, b: number):\n    return a + b\naim to main:\n    do print add(2, 3)"
+    set valid_lexer = QuantamaniaLexer(valid_source)
+    set valid_parser = QuantamaniaParser(valid_lexer.scan())
+    set valid_tree = valid_parser.parse()
+    set valid_semantic = QuantamaniaSemantic(valid_tree)
+    if len(valid_parser.errors) == 0 and valid_semantic.verify():
+        do print "PASS typed function parameters accepted"
+    else:
+        do print "FAIL typed function parameters accepted"
+        for error in valid_parser.errors:
+            do print error
+        for error in valid_semantic.errors:
+            do print error
+
+    set mismatch_source = "function greet(name: text):\n    return name\naim to main:\n    do print greet(42)"
+    set mismatch_lexer = QuantamaniaLexer(mismatch_source)
+    set mismatch_parser = QuantamaniaParser(mismatch_lexer.scan())
+    set mismatch_tree = mismatch_parser.parse()
+    set mismatch_semantic = QuantamaniaSemantic(mismatch_tree)
+    if len(mismatch_parser.errors) == 0 and mismatch_semantic.verify() == false and len(mismatch_semantic.errors) > 0:
+        do print "PASS typed argument mismatch rejected"
+    else:
+        do print "FAIL typed argument mismatch rejected"
+        for error in mismatch_semantic.errors:
+            do print error
+
+    set body_source = "function only_number(value: number):\n    set value = \"bad\"\n    return value\naim to main:\n    do print 1"
+    set body_lexer = QuantamaniaLexer(body_source)
+    set body_parser = QuantamaniaParser(body_lexer.scan())
+    set body_tree = body_parser.parse()
+    set body_semantic = QuantamaniaSemantic(body_tree)
+    if len(body_parser.errors) == 0 and body_semantic.verify() == false and len(body_semantic.errors) > 0:
+        do print "PASS parameter annotation constrains function body"
+    else:
+        do print "FAIL parameter annotation constrains function body"
+        for error in body_semantic.errors:
+            do print error
+
+    set unknown_source = "function invalid(value: imaginary):\n    return value\naim to main:\n    do print 1"
+    set unknown_lexer = QuantamaniaLexer(unknown_source)
+    set unknown_parser = QuantamaniaParser(unknown_lexer.scan())
+    set unknown_tree = unknown_parser.parse()
+    set unknown_semantic = QuantamaniaSemantic(unknown_tree)
+    if len(unknown_parser.errors) == 0 and unknown_semantic.verify() == false and len(unknown_semantic.errors) > 0:
+        do print "PASS unknown parameter type rejected"
+    else:
+        do print "FAIL unknown parameter type rejected"
+        for error in unknown_semantic.errors:
+            do print error

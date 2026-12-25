@@ -1,0 +1,32 @@
+aim to main:
+    set diamond_code = [["LOAD_CONST", true], ["JUMP_IF_FALSE", 5], ["LOAD_CONST", 1], ["STORE", "x"], ["JUMP", 7], ["LOAD_CONST", 2], ["STORE", "x"], ["LOAD_NAME", "x"], ["PRINT", 0], ["HALT", 0]]
+    set diamond_cfg = QuantamaniaBytecodeCFG()
+    if diamond_cfg.build(diamond_code):
+        set placement = QuantamaniaSSAPlacement()
+        if placement.build(diamond_cfg, 0) and placement.variables == ["x"] and placement.has_phi("x", 3):
+            do print "PASS SSA placement finds phi at diamond join"
+        else:
+            do print "FAIL SSA placement diamond phi"
+        if placement.definition_sites == [["x", 1], ["x", 2]]:
+            do print "PASS SSA placement records distinct definition blocks"
+        else:
+            do print "FAIL SSA placement definition sites"
+    else:
+        do print "FAIL SSA diamond CFG rejected"
+
+    set loop_code = [["LOAD_CONST", 0], ["STORE", "i"], ["LOAD_NAME", "i"], ["LOAD_CONST", 3], ["LT", 0], ["JUMP_IF_FALSE", 10], ["LOAD_NAME", "i"], ["LOAD_CONST", 1], ["ADD", 0], ["STORE", "i"], ["JUMP", 2], ["HALT", 0]]
+    set loop_cfg = QuantamaniaBytecodeCFG()
+    if loop_cfg.build(loop_code):
+        set loop_placement = QuantamaniaSSAPlacement()
+        if loop_placement.build(loop_cfg, 0) and loop_placement.has_phi("i", 1):
+            do print "PASS SSA placement finds loop-carried phi"
+        else:
+            do print "FAIL SSA placement loop phi"
+    else:
+        do print "FAIL SSA loop CFG rejected"
+
+    set bad_placement = QuantamaniaSSAPlacement()
+    if bad_placement.build(null, 0) == false and len(bad_placement.errors) > 0:
+        do print "PASS SSA placement rejects missing CFG"
+    else:
+        do print "FAIL SSA placement accepted missing CFG"

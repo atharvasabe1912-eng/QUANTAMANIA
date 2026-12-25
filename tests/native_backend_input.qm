@@ -1,0 +1,14 @@
+function add(a, b):
+    return a + b
+
+aim to main:
+    set total = add(100, 200)
+    set counter = 0
+    while counter < 2:
+        total = total + 1
+        counter = counter + 1
+    if total == 302:
+        do print "native-ok"
+    else:
+        do print "native-fail"
+    do print total

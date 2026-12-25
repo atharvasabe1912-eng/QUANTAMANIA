@@ -1,0 +1,16 @@
+# v0.43 regression: native try/catch/throw lowering
+function risky(value: number) -> number:
+    if value < 0:
+        throw "negative value"
+    return value * 2
+
+aim to main:
+    try:
+        do print risky(4)
+        do print risky(-1)
+    catch failure:
+        do print failure
+    try:
+        throw "second failure"
+    catch:
+        do print "generic catch"

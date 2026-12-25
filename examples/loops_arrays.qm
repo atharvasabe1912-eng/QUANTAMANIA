@@ -1,0 +1,6 @@
+aim to main:
+    set values = [1, 2, 3, 4]
+    set total = 0
+    for value in values:
+        set total = total + value
+    do print total

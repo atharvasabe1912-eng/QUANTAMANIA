@@ -1,0 +1,11 @@
+# v0.32 regression: native quantum DSL on the numeric core
+aim to main:
+    set z = quantum.amplitude(3.0, 4.0)
+    do print z
+    do print quantum.conj(z)
+    do print quantum.prob(z)
+    set psi = vector([0.6, 0.8])
+    do print quantum.p0(psi)
+    do print quantum.p1(psi)
+    set gate = matrix([[0.0, 1.0], [1.0, 0.0]])
+    do print quantum.apply_u(gate, psi)
